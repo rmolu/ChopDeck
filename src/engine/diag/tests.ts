@@ -57,10 +57,18 @@ export const beatProject = (): EngineSnapshot =>
     channel('trap.808@1', [note(0, 3), note(6, 2), note(10, 4, 58)], 'hold'),
   ]);
 
+/**
+ * The beat a brand-new project starts with, handed in by the page (the engine never reads the
+ * project itself). T3 and T4 use it, so they test the same path the real app plays through.
+ */
+let realProject: EngineSnapshot | null = null;
+const testBeat = (): EngineSnapshot => (realProject ? { ...realProject, loop: false, metronome: false } : beatProject());
+
 async function prepare(): Promise<void> {
   await engine.init();
   await engine.resume();
   await engine.ensureSounds(['test.tick@1', 'trap.kick@1', 'trap.snare@1', 'trap.hat@1', 'trap.808@1']);
+  if (realProject) await engine.ensureSounds(realProject.channels.map((c) => c.bufferId));
   engine.panic();
 }
 
@@ -179,7 +187,7 @@ async function t7(): Promise<TestResult> {
 // ---------- T3 ----------
 async function t3(): Promise<TestResult> {
   const d = engine.diagAccess();
-  const project = beatProject();
+  const project = testBeat();
   const tail = 1.5;
   const run = await liveRun(project, tail * 1000 + 200);
   const sr = run.capture.sampleRate;
@@ -214,7 +222,7 @@ async function t3(): Promise<TestResult> {
 async function t4(): Promise<TestResult> {
   const d = engine.diagAccess();
   const tap = await createTap(d.ctx, d.input);
-  engine.sync({ ...beatProject(), loop: true });
+  engine.sync({ ...testBeat(), loop: true });
   tap.start();
   await sleep(150);
   const stops: number[] = [];
@@ -280,7 +288,8 @@ export const TESTS: { id: string; name: string; run: () => Promise<TestResult> }
   { id: 'T7', name: 'Recovery', run: t7 },
 ];
 
-export async function runAll(onResult: (r: TestResult) => void, onStart?: (id: string) => void): Promise<void> {
+export async function runAll(onResult: (r: TestResult) => void, onStart?: (id: string) => void, project?: EngineSnapshot): Promise<void> {
+  realProject = project ?? null;
   await prepare();
   counterOffsets.length = 0;
   const saved = engine.diagAccess().getSnapshot();

@@ -14,7 +14,7 @@ import { SongPlayer } from './songPlayer';
 import { loopSteps } from './timeline';
 import type { EngineSnapshot, SnapshotPad, Voice } from './types';
 import { padSource, padVoiceParams, type VoiceEnv } from './voices/dispatch';
-import { startDrumVoice } from './voices/drumVoice';
+import { startDrumVoice, type DrumVoice } from './voices/drumVoice';
 import { startPadVoice, type PadVoice } from './voices/padVoice';
 
 export type { EngineSnapshot, Note, PerfNote, SnapshotPad, SnapshotChannel } from './types';
@@ -49,7 +49,7 @@ const buffers = new BufferRegistry();
 let nextTriggerId = 1;
 const held = new Map<number, { voice: Voice; releaseSec: number; sustained: boolean }>();
 const livePadVoices = new Map<PadVoice, number>(); // voice -> pad index
-const liveDrumVoices = new Map<number, Voice>(); // channel -> voice
+const liveDrumVoices = new Map<number, DrumVoice>(); // channel -> voice
 /** The most recent live chop, so the screen can show where in the song it is playing. */
 let padPlay: { voice: Voice; pad: number; startedAt: number; start: number; end: number; reverse: boolean; rate: number; loops: boolean } | null = null;
 
@@ -208,8 +208,20 @@ export function memoryUsage(): { usedBytes: number; budgetBytes: number } {
 }
 
 export function sync(s: EngineSnapshot): void {
+  const before = snapshot;
   snapshot = s;
   if (!ctx) return;
+  // Volume and mute act at once on drum notes that are already booked or sounding (PLAN.md §6.4).
+  s.channels.forEach((ch, i) => {
+    const old = before.channels[i];
+    if (!old || (old.vol === ch.vol && old.mute === ch.mute)) return;
+    const voices = sink.drumVoices(i) as DrumVoice[];
+    if (ch.mute && !old.mute) for (const v of voices) v.release(ctx!.currentTime, STOP_FADE);
+    if (old.vol !== ch.vol) {
+      const live = liveDrumVoices.get(i);
+      for (const v of live ? [...voices, live] : voices) v.setVolume(volGain(ch.vol));
+    }
+  });
   // Filter knobs act on chops that are already sounding (10 ms glide).
   for (const [voice, index] of livePadVoices) {
     const pad = s.pads[index];
@@ -319,6 +331,7 @@ export function drumHit(channel: number, pitch?: number): void {
     time: now,
     rate: semitoneRatio((pitch ?? ch.root) - ch.root),
     gain: volGain(ch.vol) * velGain(LIVE_VELOCITY),
+    velGain: velGain(LIVE_VELOCITY),
     endTime: null,
     cutTime: null,
   });

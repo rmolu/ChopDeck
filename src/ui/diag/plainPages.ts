@@ -1,6 +1,8 @@
 // The plain Milestone 0 pages, kept for testing the sound engine: the proof page and the self-test page.
 import * as engine from '../../engine';
 import { counterOffsets, runAll, TESTS } from '../../engine/diag/tests';
+import { toSnapshot } from '../../bridge/snapshot';
+import { defaultProject } from '../../model/defaults';
 import { encodeWav } from '../../export/wav';
 import { DEMO_SOUNDS, demoProject, firstTwoSeconds, SONG_ID } from './demo';
 import './plain.css';
@@ -194,6 +196,8 @@ async function diagPage(): Promise<void> {
       (id) => {
         rows.get(id)!.verdict.textContent = 'running…';
       },
+      // The starter beat of a new project, with some swing, through the same converter the app uses.
+      toSnapshot({ ...defaultProject(), swing: 30 }),
     );
     summary.textContent = passed === TESTS.length ? `All ${TESTS.length} tests PASS` : `${TESTS.length - passed} of ${TESTS.length} tests FAILED`;
     const s = engine.getStats();

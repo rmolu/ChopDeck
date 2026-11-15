@@ -60,6 +60,7 @@ export function startVoiceForEvent(
       time: start,
       rate: semitoneRatio(e.pitch - ch.root),
       gain: volGain(ch.vol) * velGain(e.vel),
+      velGain: velGain(e.vel),
       endTime: end,
       cutTime: cut,
     });

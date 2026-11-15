@@ -65,6 +65,15 @@ function hat(): Float32Array {
   });
 }
 
+/** Rim shot: a short woody knock with a little click on the front. */
+function rim(): Float32Array {
+  const noise = rng(0x5eed0003);
+  return make(0.09, (t) => {
+    const body = Math.sin(TAU * 820 * t) * 0.55 + Math.sin(TAU * 1730 * t) * 0.3;
+    return body * Math.exp(-t / 0.012) + noise() * Math.exp(-t / 0.0015) * 0.25;
+  });
+}
+
 /** 808 tuned to C (65.406 Hz), so piano-roll note names are true pitches. */
 function bass808(): Float32Array {
   let phase = 0;
@@ -92,6 +101,7 @@ const RECIPES: Record<string, () => Float32Array> = {
   'trap.kick@1': kick,
   'trap.snare@1': snare,
   'trap.hat@1': hat,
+  'trap.perc@1': rim,
   'trap.808@1': bass808,
   'test.tick@1': tick,
   'click.hi@1': beep(1500),

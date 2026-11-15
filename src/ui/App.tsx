@@ -6,10 +6,10 @@ import { StatusBar, Toast } from './chrome/StatusBar';
 import { TopBar } from './chrome/TopBar';
 import { Dialog } from './shared/Dialog';
 import { ChopWorkspace } from './chop/ChopWorkspace';
+import { SketchWorkspace } from './sketch/SketchWorkspace';
 
-// Empty frames for now: each workspace is built in its own milestone.
-const FRAMES: Record<Exclude<Workspace, 'chop'>, { title: string; note: string }> = {
-  sketch: { title: 'Sketch', note: 'The drum rack, piano roll and recording arrive in Milestones 6–8.' },
+// An empty frame for now: each workspace is built in its own milestone.
+const FRAMES: Record<Exclude<Workspace, 'chop' | 'sketch'>, { title: string; note: string }> = {
   export: { title: 'Export', note: 'The audio + MIDI package arrives in Milestone 9.' },
 };
 
@@ -47,6 +47,10 @@ export function App() {
       {workspace === 'chop' ? (
         <main className={styles.chop} role="tabpanel" aria-label="Chop workspace">
           <ChopWorkspace />
+        </main>
+      ) : workspace === 'sketch' ? (
+        <main className={styles.chop} role="tabpanel" aria-label="Sketch workspace">
+          <SketchWorkspace />
         </main>
       ) : (
         <main className={styles.workspace} role="tabpanel" aria-label={`${FRAMES[workspace].title} workspace`}>

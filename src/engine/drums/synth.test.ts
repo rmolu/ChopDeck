@@ -7,6 +7,7 @@ const EXPECTED: Record<string, string> = {
   'trap.kick@1': '6f8e32e1',
   'trap.snare@1': 'b746bc11',
   'trap.hat@1': '68899873',
+  'trap.perc@1': '1000013d',
   'trap.808@1': 'e83252a1',
   'test.tick@1': 'c4af4dc3',
   'click.hi@1': 'ad458745',

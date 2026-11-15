@@ -36,6 +36,8 @@ export interface UiState {
   selectedPad: number;
   /** Counts presses per pad; a change makes that pad flash. */
   padHits: number[];
+  /** Counts live hits per drum channel; a change makes that channel flash. */
+  drumHits: number[];
   /** Waveform zoom: seconds visible in the main waveform. */
   zoom: 12 | 24 | 48;
   /** A song being read, decoded and analysed. */
@@ -72,6 +74,7 @@ export const uiStore = createStore<UiState>()((set) => ({
   toast: null,
   selectedPad: 0,
   padHits: [0, 0, 0, 0, 0, 0, 0, 0],
+  drumHits: [0, 0, 0, 0, 0, 0, 0],
   zoom: 24,
   upload: null,
   uploadError: null,

@@ -3,6 +3,7 @@
 import { CHOP_MAX_SEC, CHOP_MIN_SEC } from './pads';
 import { BPM_MAX, BPM_MIN, MAX_TRACKS } from './limits';
 import { migrate } from './migrate';
+import { applyGroove, applyKit, hasAnyDrumNotes } from './patterns';
 import { PATTERN_IDS, projectSchema, type Project } from './schema';
 
 export const MAX_NOTES_PER_PATTERN = 16;
@@ -56,6 +57,15 @@ function checkLimitsAndReferences(p: Project): string | null {
   return null;
 }
 
+/**
+ * Projects saved before the drum sequencer existed have no drum notes and the early sound names.
+ * They get the groove and kit a new project starts with. (Runs once: it changes the names.)
+ */
+function fillEarlyProject(p: Project): Project {
+  const early = !hasAnyDrumNotes(p) && p.channels[2]?.sampleName === 'Closed hat' && !p.channels[2].custom;
+  return early ? applyKit(applyGroove(p, 'trap'), 'trap-essentials') : p;
+}
+
 export function parseProject(raw: unknown): ParseResult {
   const migrated = migrate(raw);
   if (!migrated.ok) return { ok: false, reason: migrated.reason, detail: migrated.reason === 'newer' ? 'made with a newer version' : 'not a project' };
@@ -66,7 +76,7 @@ export function parseProject(raw: unknown): ParseResult {
   }
   const problem = checkLimitsAndReferences(parsed.data);
   if (problem) return { ok: false, reason: 'invalid', detail: problem };
-  return { ok: true, project: parsed.data };
+  return { ok: true, project: fillEarlyProject(parsed.data) };
 }
 
 /** Every audio file the project needs: its songs, and any user-swapped drum samples. */

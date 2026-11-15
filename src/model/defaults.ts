@@ -1,4 +1,5 @@
 // A new, empty project.
+import { applyGroove, applyKit } from './patterns';
 import type { Channel, Project } from './schema';
 
 const channel = (id: string, name: string, soundId: string, sampleName: string, play: Channel['play']): Channel => ({
@@ -15,6 +16,11 @@ const channel = (id: string, name: string, soundId: string, sampleName: string, 
 });
 
 export function defaultProject(id = 'project-1'): Project {
+  // A new project starts with the Trap groove on the Trap Essentials kit.
+  return applyKit(applyGroove(blankProject(id), 'trap'), 'trap-essentials');
+}
+
+function blankProject(id: string): Project {
   return {
     schemaVersion: 1,
     id,
@@ -31,7 +37,7 @@ export function defaultProject(id = 'project-1'): Project {
     variation: 'A',
     swing: 0,
     quantize: '1/16',
-    // Channel order matches the keys Z X C V B. The drum patterns arrive with the sequencer (Milestone 6).
+    // Channel order matches the keys Z X C V B.
     channels: [
       channel('ch-kick', 'Kick', 'trap.kick@1', 'Kick', 'oneshot'),
       channel('ch-snare', 'Snare', 'trap.snare@1', 'Snare', 'oneshot'),

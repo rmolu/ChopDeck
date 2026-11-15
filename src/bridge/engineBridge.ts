@@ -5,9 +5,16 @@ import { projectStore } from '../store/projectStore';
 import { uiStore, type Workspace } from '../store/uiStore';
 import type { Action } from './keyboard';
 import { padPress, padRelease, releaseAllPads, triggers } from './pads';
+import { drumPress } from './sketch';
 import { toSnapshot } from './snapshot';
 
 const CLICK_SOUNDS = ['click.hi@1', 'click.lo@1'];
+
+/** Make sure every built-in drum sound the project uses is generated before it is needed. */
+function ensureKitSounds(): void {
+  const ids = projectStore.getState().project.channels.flatMap((c) => (c.sound.kind === 'kit' ? [c.sound.soundId] : []));
+  void engine.ensureSounds(ids);
+}
 
 function refreshSound(): void {
   uiStore.setState({ sound: engine.getInfo() });
@@ -16,9 +23,12 @@ function refreshSound(): void {
 export async function startBridge(): Promise<void> {
   await engine.init();
   await engine.ensureSounds(CLICK_SOUNDS);
+  ensureKitSounds();
   engine.sync(toSnapshot(projectStore.getState().project, engine.hasAudio));
   projectStore.subscribe((s, prev) => {
-    if (s.project !== prev.project) engine.sync(toSnapshot(s.project, engine.hasAudio));
+    if (s.project === prev.project) return;
+    if (s.project.channels !== prev.project.channels) ensureKitSounds();
+    engine.sync(toSnapshot(s.project, engine.hasAudio));
   });
   engine.on('transport', ({ transport }) => uiStore.setState({ transport }));
   engine.on('interrupted', () => {
@@ -121,7 +131,7 @@ export function runAction(a: Action): void {
     case 'padUp':
       return padRelease(a.source);
     case 'drumHit':
-      return engine.drumHit(a.channel);
+      return drumPress(a.channel);
     case 'closePianoRoll':
       return uiStore.setState({ pianoRoll: null });
     case 'clearSelection':
