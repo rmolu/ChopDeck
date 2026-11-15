@@ -3,25 +3,14 @@
 import { EXPORT_RATE } from '../engine/constants';
 import { semitoneRatio, stepDur } from '../engine/math';
 import { PAD_LABELS, padColor } from '../model/pads';
-import { PATTERN_IDS, type Channel, type Pad, type Project } from '../model/schema';
+import { PATTERN_IDS, type Channel, type ExportSettings, type Pad, type Project } from '../model/schema';
 import { slugify } from '../persistence/backup';
 import { drumMidi, isPitched, performanceMidi, pitchedMidi } from './midi';
 
 export type ExportGroupId = 'chops' | 'drums' | 'midiDrums' | 'midiPerf' | 'preview';
 export const GROUP_IDS: ExportGroupId[] = ['chops', 'drums', 'midiDrums', 'midiPerf', 'preview'];
-export type DawId = 'ableton' | 'fl' | 'logic' | 'other';
-
-export interface ExportOptions {
-  groups: Record<ExportGroupId, boolean>;
-  /** Keys of single files switched off inside a group that is on. */
-  off: string[];
-  bitDepth: 16 | 24;
-  previewFormat: 'wav' | 'mp3';
-  daw: DawId;
-  /** MIDI exactly on the grid instead of with swing baked in. */
-  straightMidi: boolean;
-  zip: boolean;
-}
+export type ExportOptions = ExportSettings;
+export type DawId = ExportSettings['daw'];
 
 export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
   groups: { chops: true, drums: true, midiDrums: true, midiPerf: true, preview: true },
@@ -32,6 +21,12 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
   straightMidi: false,
   zip: true,
 };
+
+export const PRESETS: { label: string; groups: ExportOptions['groups'] }[] = [
+  { label: 'Everything', groups: { chops: true, drums: true, midiDrums: true, midiPerf: true, preview: true } },
+  { label: 'Audio only', groups: { chops: true, drums: true, midiDrums: false, midiPerf: false, preview: true } },
+  { label: 'MIDI only', groups: { chops: false, drums: false, midiDrums: true, midiPerf: true, preview: false } },
+];
 
 /** DAWs name octaves differently: MIDI note 60 is C3 in Ableton and Logic, C5 in FL Studio, C4 elsewhere. */
 export const DAWS: { id: DawId; label: string; octaveOffset: number }[] = [
@@ -99,6 +94,9 @@ export function chopSeconds(pad: Pad, p: Project): number {
   return (pad.end - pad.start) / (semitoneRatio(pad.pitch) * sync);
 }
 
+/** MP3 preview quality. */
+export const MP3_KBPS = 192;
+
 export const wavBytes = (seconds: number, channels: number, bitDepth: 16 | 24): number =>
   44 + Math.ceil(seconds * EXPORT_RATE) * channels * (bitDepth / 8);
 
@@ -157,7 +155,7 @@ export function buildPlan(p: Project, o: ExportOptions, info: PlanInfo): ExportP
     key: 'preview',
     group: 'preview',
     path: `preview/${slugify(p.name)}_pattern-${p.variation}_${p.bpm}bpm.${o.previewFormat}`,
-    bytes: o.previewFormat === 'wav' ? wavBytes(sec, 2, o.bitDepth) : Math.round(sec * 24000),
+    bytes: o.previewFormat === 'wav' ? wavBytes(sec, 2, o.bitDepth) : Math.round((sec * MP3_KBPS * 1000) / 8),
     meta: `${p.perfBars} bars ×2`,
     color: 'var(--success)',
     source: { kind: 'preview' },

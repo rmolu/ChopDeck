@@ -71,9 +71,24 @@ export const perfNoteSchema = z.object({
   vel: z.number().int().min(1).max(127),
 });
 
-/** Export options grow with the export milestones (9 and 11). */
+/** The choices on the Export screen. Projects saved before a choice existed get its default. */
 export const exportSettingsSchema = z.object({
-  bitDepth: z.union([z.literal(16), z.literal(24)]),
+  bitDepth: z.union([z.literal(16), z.literal(24)]).default(24),
+  groups: z
+    .object({
+      chops: z.boolean().default(true),
+      drums: z.boolean().default(true),
+      midiDrums: z.boolean().default(true),
+      midiPerf: z.boolean().default(true),
+      preview: z.boolean().default(true),
+    })
+    .default({ chops: true, drums: true, midiDrums: true, midiPerf: true, preview: true }),
+  /** Keys of single files switched off. */
+  off: z.array(z.string()).max(200).default([]),
+  previewFormat: z.enum(['wav', 'mp3']).default('wav'),
+  daw: z.enum(['ableton', 'fl', 'logic', 'other']).default('ableton'),
+  straightMidi: z.boolean().default(false),
+  zip: z.boolean().default(true),
 });
 
 export const projectSchema = z.object({
@@ -105,4 +120,5 @@ export type Note = z.infer<typeof noteSchema>;
 export type SoundRef = z.infer<typeof soundRefSchema>;
 export type Channel = z.infer<typeof channelSchema>;
 export type PerfNote = z.infer<typeof perfNoteSchema>;
+export type ExportSettings = z.infer<typeof exportSettingsSchema>;
 export type Project = z.infer<typeof projectSchema>;

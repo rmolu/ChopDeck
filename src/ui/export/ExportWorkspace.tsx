@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { cancelExport, currentPlan, exportOptions, resetExport, runExport } from '../../bridge/exporter';
+import { applyExportPreset, cancelExport, currentPlan, exportOptions, resetExport, runExport, setExportOptions, toggleExportFile, toggleExportGroup } from '../../bridge/exporter';
 import { gmNote, isPitched, PAD_BASE_NOTE } from '../../export/midi';
-import { dawNoteName, formatBytes, GROUP_IDS, type ExportGroupId, type ExportPlan, type PlanFile } from '../../export/plan';
+import { DAWS, dawNoteName, formatBytes, GROUP_IDS, PRESETS, type ExportGroupId, type ExportOptions, type ExportPlan, type PlanFile } from '../../export/plan';
 import { PAD_LABELS, padColor } from '../../model/pads';
 import { useProject } from '../../store/projectStore';
 import { useUi } from '../../store/uiStore';
@@ -17,13 +17,52 @@ const GROUPS: Record<ExportGroupId, { title: string; desc: string; empty: string
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-function Group({ id, files, waiting }: { id: ExportGroupId; files: PlanFile[]; waiting: boolean }) {
+function Check({ on, small }: { on: boolean; small?: boolean }) {
+  return (
+    <span className={`${styles.check} ${small ? styles.checkSmall : ''}`} data-on={on} aria-hidden="true">
+      <span className={styles.tick} />
+    </span>
+  );
+}
+
+interface Choice {
+  label: string;
+  on: boolean;
+  pick(): void;
+}
+
+/** The format choices shown on the right of a group's header. */
+function choices(id: ExportGroupId, o: ExportOptions): { label: string; items: Choice[] } | null {
+  if (id === 'chops' || id === 'drums') {
+    return { label: 'Bit depth', items: ([16, 24] as const).map((b) => ({ label: `${b}-bit`, on: o.bitDepth === b, pick: () => setExportOptions({ bitDepth: b }) })) };
+  }
+  if (id === 'midiDrums') {
+    return {
+      label: 'MIDI timing',
+      items: [
+        { label: 'Swing', on: !o.straightMidi, pick: () => setExportOptions({ straightMidi: false }) },
+        { label: 'Straight', on: o.straightMidi, pick: () => setExportOptions({ straightMidi: true }) },
+      ],
+    };
+  }
+  if (id === 'preview') {
+    return { label: 'Preview format', items: (['wav', 'mp3'] as const).map((f) => ({ label: f.toUpperCase(), on: o.previewFormat === f, pick: () => setExportOptions({ previewFormat: f }) })) };
+  }
+  return null;
+}
+
+function Group({ id, files, waiting, options, locked }: { id: ExportGroupId; files: PlanFile[]; waiting: boolean; options: ExportOptions; locked: boolean }) {
   const g = GROUPS[id];
+  const groupOn = options.groups[id];
   const on = files.filter((f) => f.selected);
   const size = on.reduce((a, f) => a + f.bytes, 0);
+  const opts = choices(id, options);
   return (
     <section className={styles.group} aria-label={g.title}>
       <div className={styles.groupHead}>
+        <button className={styles.master} role="checkbox" aria-checked={groupOn} aria-label={`Include ${g.title}`} disabled={locked} onClick={() => toggleExportGroup(id)}>
+          <Check on={groupOn} />
+        </button>
         <div className={styles.groupText}>
           <span className={styles.groupTitle}>{g.title}</span>
           <span className={styles.groupDesc}>{g.desc}</span>
@@ -32,19 +71,31 @@ function Group({ id, files, waiting }: { id: ExportGroupId; files: PlanFile[]; w
           <span className={styles.groupMeta}>
             {plural(on.length, 'file')} · {formatBytes(size)}
           </span>
+          {opts && (
+            <div className={styles.opts} role="group" aria-label={opts.label}>
+              {opts.items.map((c) => (
+                <button key={c.label} className={styles.opt} aria-pressed={c.on} disabled={locked} onClick={c.pick}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
       {files.length === 0 ? (
         <div className={styles.empty}>{waiting ? 'Not ready: see “Left out of the export” below.' : g.empty}</div>
       ) : (
-        <ul className={styles.items}>
+        <ul className={styles.items} data-off={!groupOn}>
           {files.map((f) => (
-            <li className={styles.item} key={f.key}>
-              <span className={styles.chip} style={{ background: f.color }} />
-              <span className={styles.file} title={f.path}>
-                {f.name}
-              </span>
-              <span className={styles.fileMeta}>{f.meta ?? formatBytes(f.bytes)}</span>
+            <li key={f.key}>
+              <button className={styles.item} role="checkbox" aria-checked={f.selected} aria-label={`Include ${f.name}`} disabled={locked || !groupOn} onClick={() => toggleExportFile(f.key)}>
+                <Check on={f.selected} small />
+                <span className={styles.chip} style={{ background: f.color }} />
+                <span className={styles.file} title={f.path}>
+                  {f.name}
+                </span>
+                <span className={styles.fileMeta}>{f.meta ?? formatBytes(f.bytes)}</span>
+              </button>
             </li>
           ))}
         </ul>
@@ -82,6 +133,7 @@ export function ExportWorkspace() {
   const audioStatus = useUi((s) => s.audioStatus);
   const run = useUi((s) => s.exportRun);
   const recording = useUi((s) => s.recPhase !== 'off');
+  const locked = run.phase === 'running';
   // The list depends on which songs are loaded as well as on the project.
   const plan = useMemo(() => currentPlan(project), [project, audioStatus]);
   const options = exportOptions(project);
@@ -105,9 +157,22 @@ export function ExportWorkspace() {
                 {project.name} · {project.bpm} BPM{track?.key ? ` · ${track.key}` : ''} · {plural(pads.length, 'chop')} · {project.perfBars}-bar performance
               </div>
             </div>
+            <div className={styles.presets} role="group" aria-label="Presets">
+              {PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  className={styles.preset}
+                  aria-pressed={GROUP_IDS.every((id) => preset.groups[id] === options.groups[id])}
+                  disabled={locked}
+                  onClick={() => applyExportPreset(preset.groups)}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
           </div>
           {GROUP_IDS.map((id) => (
-            <Group key={id} id={id} files={plan.files.filter((f) => f.group === id)} waiting={id === 'chops' ? pads.length > 0 : id === 'drums'} />
+            <Group key={id} id={id} files={plan.files.filter((f) => f.group === id)} waiting={id === 'chops' ? pads.length > 0 : id === 'drums'} options={options} locked={locked} />
           ))}
           {plan.skipped.length > 0 && (
             <div className={styles.skipped} role="note">
@@ -124,15 +189,31 @@ export function ExportWorkspace() {
         <aside className={styles.package} aria-label="Project package">
           <div className={styles.packageHead}>
             <span className={styles.packageTitle}>Project package</span>
+            <button className={styles.zipToggle} role="switch" aria-checked={options.zip} aria-pressed={options.zip} disabled={locked} title="One ZIP file, or every file as its own download" onClick={() => setExportOptions({ zip: !options.zip })}>
+              ZIP
+              <span className={styles.switch} />
+            </button>
           </div>
-          <div className={styles.zipName} title={`${plan.root}.zip`}>
-            {plan.root}.zip
+          <div className={styles.zipName} title={options.zip ? `${plan.root}.zip` : undefined}>
+            {options.zip ? `${plan.root}.zip` : `${count} separate files`}
           </div>
-          <Tree plan={plan} />
+          <div className={styles.block}>
+            <span className={styles.label}>Prepare for</span>
+            <div className={styles.daws} role="group" aria-label="Prepare for">
+              {DAWS.map((d) => (
+                <button key={d.id} className={styles.daw} aria-pressed={options.daw === d.id} disabled={locked} onClick={() => setExportOptions({ daw: d.id })}>
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {options.zip ? <Tree plan={plan} /> : <span className={styles.small}>Each file is downloaded on its own, without folders. Your browser may ask once for permission to download several files.</span>}
           <div className={styles.block}>
             <div className={styles.labelRow}>
               <span>Pad note map</span>
-              <span>{note(60)} = MIDI 60</span>
+              <span>
+                {DAWS.find((d) => d.id === options.daw)!.label} · {note(60)} = MIDI 60
+              </span>
             </div>
             {pads.length > 0 ? (
               <div className={styles.noteMap}>
@@ -156,12 +237,12 @@ export function ExportWorkspace() {
           </div>
           <div className={styles.rule} />
           <div className={styles.totals}>
-            <span>{count} files in one ZIP</span>
+            <span>{options.zip ? `${count} files in one ZIP` : `${count} files`}</span>
             <span>about {formatBytes(size)}</span>
           </div>
           {run.phase === 'idle' && (
-            <button className={styles.exportButton} disabled={recording} onClick={() => void runExport()}>
-              Export project ZIP
+            <button className={styles.exportButton} disabled={recording || selected.length === 0} onClick={() => void runExport()}>
+              {options.zip ? 'Export project ZIP' : `Export ${count} files`}
             </button>
           )}
           {run.phase === 'running' && (

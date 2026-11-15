@@ -3,7 +3,8 @@
 import { strToU8, Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 import * as engine from '../engine';
 import { projectJson, readmeText, type Normalised } from '../export/guide';
-import { buildPlan, DEFAULT_EXPORT_OPTIONS, formatBytes, type ExportOptions, type ExportPlan, type PlanFile } from '../export/plan';
+import { encodeMp3 } from '../export/mp3';
+import { buildPlan, formatBytes, MP3_KBPS, type ExportGroupId, type ExportOptions, type ExportPlan, type PlanFile } from '../export/plan';
 import { encodeWav } from '../export/wav';
 import type { Project } from '../model/schema';
 import { projectStore } from '../store/projectStore';
@@ -11,8 +12,29 @@ import { uiStore } from '../store/uiStore';
 import { downloadBlob } from './files';
 import { toSnapshot } from './snapshot';
 
-/** The export choices. Fixed for now: everything, 24-bit, one ZIP, swing baked into the MIDI. */
-export const exportOptions = (p: Project): ExportOptions => ({ ...DEFAULT_EXPORT_OPTIONS, bitDepth: p.export.bitDepth });
+/** The export choices, saved with the project. */
+export const exportOptions = (p: Project): ExportOptions => p.export;
+
+/** Change export choices. Not an undo step (like choosing which pattern is shown). */
+export function setExportOptions(patch: Partial<ExportOptions>): void {
+  resetExport();
+  projectStore.getState().updateSilently((p) => ({ ...p, export: { ...p.export, ...patch } }));
+}
+
+export function toggleExportGroup(id: ExportGroupId): void {
+  const { groups } = projectStore.getState().project.export;
+  setExportOptions({ groups: { ...groups, [id]: !groups[id] } });
+}
+
+export function toggleExportFile(key: string): void {
+  const { off } = projectStore.getState().project.export;
+  setExportOptions({ off: off.includes(key) ? off.filter((k) => k !== key) : [...off, key] });
+}
+
+/** A preset switches whole groups on or off, and clears single-file choices. */
+export function applyExportPreset(groups: ExportOptions['groups']): void {
+  setExportOptions({ groups: { ...groups }, off: [] });
+}
 
 /** The list of files an export of this project would contain right now. */
 export function currentPlan(p: Project = projectStore.getState().project): ExportPlan {
@@ -76,19 +98,24 @@ export async function runExport(): Promise<void> {
     uiStore.setState({ exportRun: { phase: 'running', stage, percent: Math.min(99, Math.round((doneBytes / total) * 95)), message: '' } });
   progress(files[0] ? STAGES[files[0].group] : 'Packaging', 0);
 
+  // One ZIP (built in pieces), or each file as its own download.
   const chunks: Uint8Array[] = [];
+  const loose: { name: string; bytes: Uint8Array }[] = [];
   let zipDone!: () => void;
   let zipFail!: (e: unknown) => void;
   const zipped = new Promise<void>((resolve, reject) => {
     zipDone = resolve;
     zipFail = reject;
   });
-  const zip = new Zip((err, chunk, final) => {
-    if (err) return zipFail(err);
-    chunks.push(chunk);
-    if (final) zipDone();
-  });
+  const zip = options.zip
+    ? new Zip((err, chunk, final) => {
+        if (err) return zipFail(err);
+        chunks.push(chunk);
+        if (final) zipDone();
+      })
+    : null;
   const put = (path: string, bytes: Uint8Array, compress: boolean): void => {
+    if (!zip) return void loose.push({ name: path.split('/').pop()!, bytes });
     const entry = compress ? new ZipDeflate(path, { level: 6 }) : new ZipPassThrough(path);
     zip.add(entry);
     entry.push(bytes, true);
@@ -119,7 +146,16 @@ export async function runExport(): Promise<void> {
           // Peaks above full scale would distort in a file: the whole file is turned down instead.
           const down = tame(channels);
           if (down > 0) normalised.push({ path: f.path, turnedDownDb: down });
-          bytes = encodeWav(channels, buffer.sampleRate, options.bitDepth);
+          if (f.source.kind === 'preview' && options.previewFormat === 'mp3') {
+            progress('Encoding MP3', done + f.bytes / 2);
+            bytes = await encodeMp3(channels, buffer.sampleRate, MP3_KBPS, async () => {
+              await nextFrame();
+              return live();
+            });
+            if (!live()) return;
+          } else {
+            bytes = encodeWav(channels, buffer.sampleRate, options.bitDepth);
+          }
         }
       }
       if (bytes) put(f.path, bytes, f.source.kind === 'data');
@@ -132,19 +168,33 @@ export async function runExport(): Promise<void> {
     const when = new Date();
     put('project.json', strToU8(projectJson(project, options, plan, normalised, when)), true);
     put('README.txt', strToU8(readmeText(project, options, plan, normalised, when)), true);
-    zip.end();
-    await zipped;
+    if (zip) {
+      zip.end();
+      await zipped;
+    }
     if (!live()) return;
   } catch {
     if (!live()) return;
     uiStore.setState({ exportRun: { phase: 'error', stage: '', percent: 0, message: 'The export could not be made. Nothing was downloaded. Try again.' } });
     return;
   }
-  const size = chunks.reduce((a, c) => a + c.length, 0);
-  const name = `${plan.root}.zip`;
-  downloadBlob(new Blob(chunks as BlobPart[], { type: 'application/zip' }), name);
   const left = failed.length ? ` ${failed.length} ${failed.length === 1 ? 'file was' : 'files were'} left out (sound not loaded).` : '';
-  uiStore.setState({ exportRun: { phase: 'done', stage: '', percent: 100, message: `${name} saved to Downloads · ${formatBytes(size)}.${left}` } });
+  let what: string;
+  let size: number;
+  if (zip) {
+    size = chunks.reduce((a, c) => a + c.length, 0);
+    what = `${plan.root}.zip`;
+    downloadBlob(new Blob(chunks as BlobPart[], { type: 'application/zip' }), what);
+  } else {
+    // Browsers ask once for permission to download several files; a short gap keeps them in order.
+    size = loose.reduce((a, f) => a + f.bytes.length, 0);
+    what = `${loose.length} files`;
+    for (const f of loose) {
+      downloadBlob(new Blob([f.bytes as BlobPart]), f.name);
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+  uiStore.setState({ exportRun: { phase: 'done', stage: '', percent: 100, message: `${what} saved to Downloads · ${formatBytes(size)}.${left}` } });
 }
 
 /** Back to the Export button (after a finished or failed export). */

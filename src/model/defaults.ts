@@ -47,6 +47,14 @@ function blankProject(id: string): Project {
     ],
     perfBars: 4,
     perfNotes: [],
-    export: { bitDepth: 24 },
+    export: {
+      bitDepth: 24,
+      groups: { chops: true, drums: true, midiDrums: true, midiPerf: true, preview: true },
+      off: [],
+      previewFormat: 'wav',
+      daw: 'ableton',
+      straightMidi: false,
+      zip: true,
+    },
   };
 }
