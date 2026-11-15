@@ -1,6 +1,7 @@
 import { useProject } from '../../store/projectStore';
 import styles from './Chop.module.css';
 import { Library } from './Library';
+import { PadRow } from './PadRow';
 import { TrackHeader } from './TrackHeader';
 import { Waveforms } from './Waveforms';
 
@@ -14,6 +15,7 @@ export function ChopWorkspace() {
           <>
             <TrackHeader track={track} />
             <Waveforms key={track.audioId} track={track} />
+            <PadRow />
           </>
         ) : (
           <div className={styles.empty}>

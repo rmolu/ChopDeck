@@ -15,7 +15,11 @@ export interface UiState {
   pianoRoll: number | null;
   selection: { kind: 'roll' | 'perf'; id: string } | null;
   sound: { sampleRate: number; state: 'locked' | 'running' | 'interrupted' };
-  toast: { id: number; text: string; tone: ToastTone } | null;
+  toast: { id: number; text: string; tone: ToastTone; color?: string } | null;
+  /** The pad shown in the editor and outlined in the pad row. */
+  selectedPad: number;
+  /** Counts presses per pad; a change makes that pad flash. */
+  padHits: number[];
   /** Waveform zoom: seconds visible in the main waveform. */
   zoom: 12 | 24 | 48;
   /** A song being read, decoded and analysed. */
@@ -26,7 +30,8 @@ export interface UiState {
 
   setWorkspace(ws: Workspace): void;
   toggleChopMode(): void;
-  showToast(text: string, tone?: ToastTone): void;
+  /** `color` overrides the dot colour (e.g. a pad's colour). */
+  showToast(text: string, tone?: ToastTone, color?: string): void;
   clearToast(id: number): void;
 }
 
@@ -41,6 +46,8 @@ export const uiStore = createStore<UiState>()((set) => ({
   selection: null,
   sound: { sampleRate: 0, state: 'locked' },
   toast: null,
+  selectedPad: 0,
+  padHits: [0, 0, 0, 0, 0, 0, 0, 0],
   zoom: 24,
   upload: null,
   uploadError: null,
@@ -48,7 +55,7 @@ export const uiStore = createStore<UiState>()((set) => ({
 
   setWorkspace: (workspace) => set({ workspace }),
   toggleChopMode: () => set((s) => ({ chopMode: s.chopMode === 'capture' ? 'perform' : 'capture' })),
-  showToast: (text, tone = 'accent') => set({ toast: { id: ++toastId, text, tone } }),
+  showToast: (text, tone = 'accent', color) => set({ toast: { id: ++toastId, text, tone, color } }),
   clearToast: (id) => set((s) => (s.toast?.id === id ? { toast: null } : s)),
 }));
 

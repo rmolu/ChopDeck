@@ -19,7 +19,8 @@ export function fitCanvas(canvas: HTMLCanvasElement): boolean {
   return true;
 }
 
-export function drawBars(canvas: HTMLCanvasElement, heights: Float32Array, playedBars: number, layout: BarLayout): void {
+/** `colorOf(j)` gives each bar its colour (played / unplayed / inside a chop). */
+export function drawBars(canvas: HTMLCanvasElement, heights: Float32Array, colorOf: (bar: number) => string, layout: BarLayout): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const dpr = window.devicePixelRatio || 1;
@@ -33,15 +34,21 @@ export function drawBars(canvas: HTMLCanvasElement, heights: Float32Array, playe
   const barWidth = Math.max(1, (width - gap * (n - 1)) / n);
   const areaHeight = Math.max(0, height - layout.insetTop - layout.insetBottom);
   const mid = layout.insetTop + areaHeight / 2;
-  for (const played of [true, false]) {
-    ctx.fillStyle = played ? BAR_PLAYED : BAR_UNPLAYED;
+  // Group bars by colour so each colour is filled once.
+  const groups = new Map<string, number[]>();
+  for (let j = 0; j < n; j++) {
+    if (heights[j] <= 0) continue;
+    const color = colorOf(j);
+    const list = groups.get(color);
+    if (list) list.push(j);
+    else groups.set(color, [j]);
+  }
+  for (const [color, bars] of groups) {
+    ctx.fillStyle = color;
     ctx.beginPath();
-    const from = played ? 0 : Math.max(0, playedBars);
-    const to = played ? Math.min(n, playedBars) : n;
-    for (let j = from; j < to; j++) {
-      const h = heights[j] * areaHeight;
-      if (h <= 0) continue;
-      ctx.roundRect(j * (barWidth + gap), mid - h / 2, barWidth, Math.max(1, h), 1);
+    for (const j of bars) {
+      const h = Math.max(1, heights[j] * areaHeight);
+      ctx.roundRect(j * (barWidth + gap), mid - h / 2, barWidth, h, 1);
     }
     ctx.fill();
   }

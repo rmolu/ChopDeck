@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { MUSICAL_KEYS, TRACK_BPM_MAX, TRACK_BPM_MIN } from '../../model/limits';
 import type { TrackMeta } from '../../model/schema';
 import { useProject } from '../../store/projectStore';
-import { uiStore } from '../../store/uiStore';
+import { uiStore, useUi } from '../../store/uiStore';
 import styles from './Chop.module.css';
 import { formatClock } from './viewMath';
 
@@ -88,6 +88,29 @@ export function TrackHeader({ track }: { track: TrackMeta }) {
           <span className={styles.chip}>{formatClock(track.durationSec)}</span>
           <span className={`${styles.chip} ${styles.chipSync}`}>Chops sync to {projectBpm}</span>
         </div>
+      </div>
+      <ModeSwitch />
+    </div>
+  );
+}
+
+function ModeSwitch() {
+  const mode = useUi((s) => s.chopMode);
+  const set = (chopMode: 'capture' | 'perform') => () => uiStore.setState({ chopMode });
+  return (
+    <div className={styles.headerRight}>
+      <span className={styles.modeHint}>
+        {mode === 'capture'
+          ? 'Play the track and press A S D F J K L ; to drop a cue on that pad.'
+          : 'Press a pad key to play its chop from the cue point.'}
+      </span>
+      <div className={styles.modeSwitch} role="group" aria-label="Pad mode (M)">
+        <button className={`${styles.modeButton} ${styles.modeCapture}`} aria-pressed={mode === 'capture'} onClick={set('capture')}>
+          Capture
+        </button>
+        <button className={`${styles.modeButton} ${styles.modePerform}`} aria-pressed={mode === 'perform'} onClick={set('perform')}>
+          Perform
+        </button>
       </div>
     </div>
   );

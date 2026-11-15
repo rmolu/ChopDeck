@@ -1,0 +1,80 @@
+// What pressing and releasing a pad does, in each workspace and mode.
+import * as engine from '../engine';
+import { capturePad, PAD_LABELS, padColor, trimPad } from '../model/pads';
+import { projectStore } from '../store/projectStore';
+import { uiStore } from '../store/uiStore';
+import { formatSongTime } from '../ui/format';
+import { TriggerMap } from './input';
+import { selectTrack } from './library';
+
+export const triggers = new TriggerMap();
+
+const flash = (i: number): void => uiStore.setState((s) => ({ padHits: s.padHits.map((n, k) => (k === i ? n + 1 : n)) }));
+
+/**
+ * @param viaClick true for a mouse/touch press on a pad tile, false for a keyboard key.
+ */
+export function padPress(i: number, source: string, viaClick: boolean): void {
+  const ui = uiStore.getState();
+  const project = projectStore.getState().project;
+  const pad = project.pads[i];
+  const label = PAD_LABELS[i];
+  flash(i);
+  void engine.resume();
+
+  if (ui.workspace === 'chop') {
+    uiStore.setState({ selectedPad: i });
+    // Capture: a key always drops a cue; a click only fills an EMPTY pad (clicking a filled pad plays it).
+    if (ui.chopMode === 'capture' && (!viaClick || !pad)) {
+      const track = project.tracks.find((t) => t.id === project.currentTrackId);
+      if (!track) return ui.showToast('Upload a song to start', 'dim');
+      const pos = engine.getPosition().songSec;
+      const next = capturePad(pad, { index: i, trackId: track.id, pos, trackBpm: track.bpm, durationSec: track.durationSec });
+      if (!next) return ui.showToast('Too close to the end of the song to capture a chop', 'dim');
+      projectStore.getState().update((p) => ({ ...p, pads: p.pads.map((x, k) => (k === i ? next : x)) }));
+      return ui.showToast(`Cue ${label} captured at ${formatSongTime(pos)}`, 'accent', padColor(i));
+    }
+    if (!pad) {
+      if (viaClick) ui.showToast(`Pad ${label} is empty. In Capture mode, play the track and press ${label} to fill it.`, 'dim');
+      return;
+    }
+    // Perform: the chop is heard on its own, and the waveform shows the song it came from.
+    engine.songPause();
+    if (pad.trackId !== project.currentTrackId) void selectTrack(pad.trackId);
+    triggers.down(source, () => engine.padDown(i));
+    return;
+  }
+
+  if (ui.workspace === 'sketch') {
+    if (!pad) return ui.showToast(`Pad ${label} is empty. Capture a chop in the Chop workspace.`, 'dim');
+    triggers.down(source, () => engine.padDown(i));
+  }
+}
+
+export function padRelease(source: string): void {
+  triggers.up(source, engine.padUp);
+}
+
+/** Lost focus etc.: end every held pad at this moment. */
+export function releaseAllPads(): void {
+  triggers.clear();
+  engine.releaseAll();
+}
+
+export function selectPad(i: number): void {
+  uiStore.setState({ selectedPad: i });
+  const p = projectStore.getState().project;
+  const pad = p.pads[i];
+  if (pad && pad.trackId !== p.currentTrackId) void selectTrack(pad.trackId);
+}
+
+/** Drag a region handle. Call inside a store gesture so the whole drag is one undo step. */
+export function trimPadEdge(i: number, edge: 'start' | 'end', t: number): void {
+  projectStore.getState().update((p) => {
+    const pad = p.pads[i];
+    const track = pad && p.tracks.find((x) => x.id === pad.trackId);
+    if (!pad || !track) return p;
+    const next = trimPad(pad, edge, t, track.durationSec);
+    return next === pad ? p : { ...p, pads: p.pads.map((x, k) => (k === i ? next : x)) };
+  });
+}

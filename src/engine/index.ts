@@ -47,6 +47,8 @@ let nextTriggerId = 1;
 const held = new Map<number, { voice: Voice; releaseSec: number; sustained: boolean }>();
 const livePadVoices = new Map<Voice, number>(); // voice -> pad index
 const liveDrumVoices = new Map<number, Voice>(); // channel -> voice
+/** The most recent live chop, so the screen can show where in the song it is playing. */
+let padPlay: { voice: Voice; pad: number; startedAt: number; offset: number; duration: number; rate: number; loops: boolean } | null = null;
 
 export type Transport = 'idle' | 'song' | 'loop';
 
@@ -217,6 +219,7 @@ export function padDown(i: number): number {
   const params = padVoiceParams(pad, snapshot.bpm, LIVE_VELOCITY);
   const voice = startPadVoice(ctx, master.input, buffer, { ...params, time: now, endTime: null, cutTime: null });
   livePadVoices.set(voice, i);
+  padPlay = { voice, pad: i, startedAt: now, offset: pad.start, duration: pad.end - pad.start, rate: params.rate, loops: pad.mode === 'loop' };
   held.set(id, { voice, releaseSec: params.releaseSec, sustained: pad.mode !== 'oneshot' });
   voice.onended = () => {
     livePadVoices.delete(voice);
@@ -314,9 +317,21 @@ export function loopStop(): void {
   emit('transport', { transport: 'idle' });
 }
 
-export function getPosition(): { transport: Transport; step: number; songSec: number } {
-  if (!ctx) return { transport: 'idle', step: 0, songSec: 0 };
-  return { transport: currentTransport(), step: clock.running ? clock.positionStep() : 0, songSec: song.position() };
+export function getPosition(): {
+  transport: Transport;
+  step: number;
+  songSec: number;
+  /** Where the most recent live chop is in its song, while it sounds. */
+  padPlayhead: { pad: number; sec: number } | null;
+} {
+  if (!ctx) return { transport: 'idle', step: 0, songSec: 0, padPlayhead: null };
+  let padPlayhead: { pad: number; sec: number } | null = null;
+  if (padPlay && !padPlay.voice.ended) {
+    let into = (ctx.currentTime - padPlay.startedAt) * padPlay.rate;
+    if (padPlay.loops && padPlay.duration > 0) into %= padPlay.duration;
+    padPlayhead = { pad: padPlay.pad, sec: padPlay.offset + Math.min(into, padPlay.duration) };
+  }
+  return { transport: currentTransport(), step: clock.running ? clock.positionStep() : 0, songSec: song.position(), padPlayhead };
 }
 
 // ---------- export ----------

@@ -4,10 +4,10 @@ import * as engine from '../engine';
 import { projectStore } from '../store/projectStore';
 import { uiStore, type Workspace } from '../store/uiStore';
 import type { Action } from './keyboard';
+import { padPress, padRelease, releaseAllPads, triggers } from './pads';
 import { toSnapshot } from './snapshot';
 
 const CLICK_SOUNDS = ['click.hi@1', 'click.lo@1'];
-const heldPads = new Map<string, number>(); // key or pointer -> trigger ID
 
 function refreshSound(): void {
   uiStore.setState({ sound: engine.getInfo() });
@@ -22,7 +22,7 @@ export async function startBridge(): Promise<void> {
   });
   engine.on('transport', ({ transport }) => uiStore.setState({ transport }));
   engine.on('interrupted', () => {
-    heldPads.clear();
+    triggers.clear();
     refreshSound();
     uiStore.getState().showToast('Playback stopped because the browser paused audio. Press Space to play.', 'record');
   });
@@ -43,6 +43,7 @@ export function goToWorkspace(next: Workspace): void {
     engine.loopStop();
     engine.songPause();
     engine.stopPads();
+    triggers.clear();
   }
   ui.setWorkspace(next);
 }
@@ -59,6 +60,7 @@ export function togglePlay(): void {
     if (pos.transport === 'song' || engine.isPadSounding()) {
       engine.songPause();
       engine.stopPads();
+      triggers.clear();
       return;
     }
     if (!engine.hasAudio(track.audioId)) return ui.showToast('This song is still loading', 'dim');
@@ -78,7 +80,7 @@ export function backToStart(): void {
 }
 
 export function panic(): void {
-  heldPads.clear();
+  triggers.clear();
   engine.panic();
 }
 
@@ -113,18 +115,11 @@ export function runAction(a: Action): void {
     case 'toggleChopMode':
       return uiStore.getState().toggleChopMode();
     case 'releaseAll':
-      heldPads.clear();
-      return engine.releaseAll();
+      return releaseAllPads();
     case 'padDown':
-      if (heldPads.has(a.source)) return; // already held by this key
-      heldPads.set(a.source, engine.padDown(a.pad));
-      return;
-    case 'padUp': {
-      const id = heldPads.get(a.source);
-      if (id === undefined) return;
-      heldPads.delete(a.source);
-      return engine.padUp(id);
-    }
+      return padPress(a.pad, a.source, false);
+    case 'padUp':
+      return padRelease(a.source);
     case 'drumHit':
       return engine.drumHit(a.channel);
     case 'closePianoRoll':
@@ -142,7 +137,7 @@ export function runAction(a: Action): void {
 if (import.meta.env.DEV) (window as unknown as { __chopdeckEngine?: typeof engine }).__chopdeckEngine = engine;
 
 /** Where playback is right now, for drawing only. */
-export const playPosition = (): { transport: engine.Transport; step: number; songSec: number } => engine.getPosition();
+export const playPosition = (): ReturnType<typeof engine.getPosition> => engine.getPosition();
 
 /** Jump the song to a new point (click or drag on a waveform). */
 export const seekSong = (sec: number): void => engine.songSeek(sec);

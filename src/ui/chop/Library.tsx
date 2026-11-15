@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { selectTrack, uploadFile } from '../../bridge/library';
+import { padColor } from '../../model/pads';
 import { useProject } from '../../store/projectStore';
 import { useUi } from '../../store/uiStore';
 import styles from './Chop.module.css';
@@ -85,7 +86,9 @@ export function Library() {
                 {t.bpm ?? '—'} · {t.key ?? '—'}
               </span>
             </span>
-            <span className={styles.trackChips} />
+            <span className={styles.trackChips}>
+              {pads.map((p, i) => (p && p.trackId === t.id ? <span key={i} className={styles.trackChip} style={{ background: padColor(i) }} /> : null))}
+            </span>
           </button>
         ))}
       </div>

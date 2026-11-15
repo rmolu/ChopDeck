@@ -76,7 +76,7 @@ export function Toast() {
   return (
     <div role="status" aria-live="polite">
       {toast && (
-        <div className={styles.toast} style={{ '--toast-dot': TONES[toast.tone] } as React.CSSProperties}>
+        <div className={styles.toast} style={{ '--toast-dot': toast.color ?? TONES[toast.tone] } as React.CSSProperties}>
           {toast.text}
         </div>
       )}

@@ -412,3 +412,214 @@ select.chip {
   color: var(--dim);
   pointer-events: none;
 }
+
+/* ---------- Capture / Perform ---------- */
+.headerRight {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.modeHint {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: right;
+  max-width: 300px;
+  text-wrap: pretty;
+}
+.modeSwitch {
+  display: flex;
+  padding: 3px;
+  border-radius: var(--r-group);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  flex: none;
+}
+.modeButton {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.modeButton[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--text);
+}
+.modeButton::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+}
+.modeCapture::before {
+  border-radius: 50%;
+  background: var(--record);
+}
+.modePerform::before {
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* ---------- chop regions ---------- */
+.flag {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  pointer-events: none;
+}
+.flag::before {
+  content: '';
+  display: block;
+  width: 7px;
+  height: 7px;
+  background: inherit;
+}
+.region {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+.regionEdge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+}
+.regionLabel {
+  pointer-events: auto;
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 20px;
+  padding: 0 8px 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: oklch(0.2 0.02 265);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 0 0 6px 0;
+  white-space: nowrap;
+}
+.regionLabel:focus-visible {
+  outline-color: var(--text);
+}
+.regionName {
+  font-family: var(--font-ui);
+  font-weight: 500;
+  opacity: 0.8;
+}
+.handle {
+  pointer-events: auto;
+  position: absolute;
+  bottom: 0;
+  width: 16px;
+  height: 40px;
+  cursor: ew-resize;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding-bottom: 6px;
+  touch-action: none;
+}
+.handleGrip {
+  width: 10px;
+  height: 22px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px var(--well);
+}
+
+/* ---------- pad row ---------- */
+.padRow {
+  flex: none;
+  height: 104px;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
+.pad {
+  position: relative;
+  border-radius: var(--r-card);
+  border: 1px solid transparent;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 9px;
+  gap: 6px;
+  text-align: left;
+  overflow: hidden;
+  min-width: 0;
+  touch-action: none;
+}
+.pad[data-selected='true'] {
+  outline-color: var(--text);
+}
+.pad:focus-visible {
+  outline-color: var(--accent);
+}
+.pad[data-empty='true'] {
+  background: oklch(0.185 0.006 265);
+  border: 1px dashed oklch(0.34 0.008 265);
+  color: var(--dim);
+}
+.pad[data-empty='true'][data-selected='true'] {
+  outline-color: var(--muted);
+}
+.padTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.padKey {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  background: var(--raised);
+  color: var(--muted);
+}
+.padDur {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  opacity: 0.8;
+}
+.padBody {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  min-height: 0;
+}
+.padBar {
+  flex: 1;
+  border-radius: 1px;
+}
+.padHint {
+  font-size: 11px;
+  line-height: 1.3;
+}
+.padName {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trackChip {
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+}
