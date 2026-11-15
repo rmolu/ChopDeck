@@ -1,0 +1,59 @@
+/* Milestone 0 only: deliberately plain. The real design tokens arrive in Milestone 1. */
+body {
+  margin: 0;
+  padding: 32px;
+  background: #16171a;
+  color: #e6e6e6;
+  font: 15px/1.5 system-ui, sans-serif;
+}
+h1 {
+  font-size: 20px;
+  font-weight: 600;
+}
+.row {
+  margin: 14px 0;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+button {
+  font: inherit;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid #44464d;
+  background: #25272c;
+  color: inherit;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid #e0a030;
+  outline-offset: 2px;
+}
+a {
+  color: #e0a030;
+}
+table {
+  border-collapse: collapse;
+  margin: 16px 0;
+}
+td {
+  padding: 6px 14px 6px 0;
+  border-bottom: 1px solid #2c2e33;
+  vertical-align: top;
+}
+.verdict {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pass {
+  color: #6fcf7c;
+}
+.fail {
+  color: #ef6b6b;
+}

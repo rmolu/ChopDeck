@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;background:oklch(0.16 0.006 265);color:oklch(0.95 0.004 265);font-family:Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:oklch(0.82 0.14 78)} a:hover{color:oklch(0.9 0.1 78)}
+input[type=range]{accent-color:oklch(0.82 0.14 78)}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:oklch(0.3 0.008 265);border-radius:4px}::-webkit-scrollbar-track{background:transparent}
+</style>
+</helmet>
+<div style="height:{{ rootH }};min-width:1200px;display:flex;flex-direction:column;user-select:none;position:relative;overflow:hidden;background:oklch(0.16 0.006 265);color:oklch(0.95 0.004 265);font-family:Geist,system-ui,sans-serif">
+
+<div style="height:54px;flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;padding:0 14px;background:oklch(0.195 0.007 265);border-bottom:1px solid oklch(0.27 0.008 265)">
+  <div style="display:flex;align-items:center;gap:14px;min-width:0">
+    <div style="display:flex;align-items:center;gap:8px">
+      <div style="width:22px;height:22px;border-radius:6px;background:oklch(0.82 0.14 78);display:grid;place-items:center"><div style="width:8px;height:8px;background:oklch(0.195 0.007 265);transform:rotate(45deg)"></div></div>
+      <span style="font-weight:700;letter-spacing:-0.02em;font-size:15px">ChopDeck</span>
+    </div>
+    <div style="width:1px;height:22px;background:oklch(0.29 0.008 265)"></div>
+    <div style="display:flex;flex-direction:column;line-height:1.2;min-width:0">
+      <span style="font-size:13px;font-weight:500;white-space:nowrap">Late Night Flip</span>
+      <span style="font-size:11px;color:oklch(0.55 0.01 265);white-space:nowrap">{{ saveText }}</span>
+    </div>
+    <div style="display:flex;gap:2px;padding:3px;background:oklch(0.16 0.006 265);border-radius:9px;margin-left:6px">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3">
+        <button onClick="{{ t.go }}" style="display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:7px;background:{{ t.bg }};color:{{ t.color }};font-size:13px;font-weight:500"><span style="font-family:'Geist Mono',monospace;font-size:10px;color:{{ t.numColor }}">{{ t.num }}</span>{{ t.label }}</button>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:6px">
+    <button onClick="{{ toStart }}" title="Back to start" style="width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:oklch(0.235 0.008 265)"><div style="display:flex;align-items:center;gap:1px"><div style="width:2px;height:10px;background:oklch(0.95 0.004 265)"></div><div style="width:9px;height:10px;background:oklch(0.95 0.004 265);clip-path:polygon(100% 0,100% 100%,0 50%)"></div></div></button>
+    <button onClick="{{ togglePlay }}" title="Play / pause (Space)" style="width:46px;height:34px;border-radius:8px;display:grid;place-items:center;background:{{ playBg }}">
+      <sc-if value="{{ playing }}"><div style="display:flex;gap:3px"><div style="width:3px;height:12px;border-radius:1px;background:oklch(0.2 0.02 78)"></div><div style="width:3px;height:12px;border-radius:1px;background:oklch(0.2 0.02 78)"></div></div></sc-if>
+      <sc-if value="{{ notPlaying }}" hint-placeholder-val="{{ true }}"><div style="width:11px;height:12px;margin-left:2px;background:oklch(0.95 0.004 265);clip-path:polygon(0 0,100% 50%,0 100%)"></div></sc-if>
+    </button>
+    <button onClick="{{ recTop }}" title="Record performance (R)" style="width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:{{ recTopBg }}"><div style="width:11px;height:11px;border-radius:50%;background:{{ recTopDot }}"></div></button>
+    <button onClick="{{ toggleLoop }}" style="height:34px;padding:0 10px;border-radius:8px;background:oklch(0.235 0.008 265);font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:.06em;color:{{ loopColor }}">LOOP</button>
+    <div style="min-width:168px;height:34px;padding:0 12px;margin-left:4px;border-radius:8px;background:oklch(0.15 0.006 265);border:1px solid oklch(0.27 0.008 265);font-family:'Geist Mono',monospace;display:flex;align-items:center;justify-content:space-between;gap:10px"><span style="font-size:15px;font-weight:500">{{ timeMain }}</span><span style="font-size:11px;color:oklch(0.55 0.01 265)">{{ timeSub }}</span></div>
+  </div>
+
+  <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px">
+    <div style="display:flex;align-items:center;height:34px;border-radius:8px;background:oklch(0.15 0.006 265);border:1px solid oklch(0.27 0.008 265);overflow:hidden">
+      <button onClick="{{ bpmDown }}" style="width:26px;height:100%;color:oklch(0.7 0.01 265);font-size:15px">–</button>
+      <div style="display:flex;align-items:baseline;gap:5px;padding:0 4px"><span style="font-family:'Geist Mono',monospace;font-size:15px;font-weight:500">{{ bpm }}</span><span style="font-size:10px;color:oklch(0.55 0.01 265);letter-spacing:.06em">BPM</span></div>
+      <button onClick="{{ bpmUp }}" style="width:26px;height:100%;color:oklch(0.7 0.01 265);font-size:15px">+</button>
+    </div>
+    <div style="height:34px;padding:0 10px;border-radius:8px;background:oklch(0.15 0.006 265);border:1px solid oklch(0.27 0.008 265);display:flex;align-items:baseline;gap:5px;line-height:32px"><span style="font-family:'Geist Mono',monospace;font-size:14px">F♯m</span><span style="font-size:10px;color:oklch(0.55 0.01 265);letter-spacing:.06em">KEY</span></div>
+    <button onClick="{{ toggleMetro }}" style="height:34px;padding:0 10px;border-radius:8px;background:oklch(0.235 0.008 265);display:flex;align-items:center;gap:7px;font-size:12px;color:{{ metroColor }}"><span style="width:7px;height:7px;border-radius:50%;background:{{ metroColor }}"></span>Click</button>
+    <button onClick="{{ goExport }}" style="height:34px;padding:0 16px;border-radius:8px;background:oklch(0.82 0.14 78);color:oklch(0.2 0.02 78);font-weight:600;font-size:13px">Export</button>
+  </div>
+</div>
+
+<div style="flex:1;min-height:0;display:flex">
+
+<sc-if value="{{ isChop }}" hint-placeholder-val="{{ true }}">
+<div style="flex:1;min-width:0;display:grid;grid-template-columns:236px minmax(0,1fr)">
+  <div style="border-right:1px solid oklch(0.27 0.008 265);background:oklch(0.195 0.007 265);display:flex;flex-direction:column;min-height:0">
+    <div style="padding:14px 14px 10px;display:flex;align-items:baseline;justify-content:space-between"><span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:oklch(0.62 0.01 265);font-weight:600">Library</span><span style="font-size:11px;color:oklch(0.55 0.01 265);font-family:'Geist Mono',monospace">{{ trackCount }}</span></div>
+    <div onClick="{{ pickFile }}" onDragOver="{{ dzOver }}" onDragLeave="{{ dzLeave }}" onDrop="{{ dzDrop }}" style="margin:0 12px 10px;padding:14px;border:1px dashed {{ dropBorder }};border-radius:10px;cursor:pointer;display:flex;flex-direction:column;gap:4px;background:{{ dropBg }}">
+      <span style="font-size:13px;font-weight:500">Upload audio</span>
+      <span style="font-size:11px;color:oklch(0.6 0.01 265)">Drop an MP3 or WAV, or click to browse</span>
+      <sc-if value="{{ uploading }}">
+        <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;justify-content:space-between;gap:8px;font-size:11px"><span style="color:oklch(0.8 0.01 265);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ upName }}</span><span style="font-family:'Geist Mono',monospace;color:oklch(0.82 0.14 78)">{{ upPct }}</span></div>
+          <div style="height:3px;border-radius:2px;background:oklch(0.29 0.008 265)"><div style="height:100%;width:{{ upPct }};background:oklch(0.82 0.14 78);border-radius:2px"></div></div>
+          <span style="font-size:11px;color:oklch(0.6 0.01 265)">{{ upStage }}</span>
+        </div>
+      </sc-if>
+    </div>
+    <div style="flex:1;overflow:auto;padding:0 8px 8px;display:flex;flex-direction:column;gap:2px">
+      <sc-for list="{{ trackRows }}" as="t" hint-placeholder-count="4">
+        <button onClick="{{ t.load }}" style="text-align:left;padding:9px 10px;border-radius:8px;background:{{ t.bg }};display:flex;flex-direction:column;gap:5px">
+          <div style="display:flex;justify-content:space-between;gap:8px"><span style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:{{ t.color }}">{{ t.title }}</span><span style="font-family:'Geist Mono',monospace;font-size:11px;color:oklch(0.55 0.01 265)">{{ t.dur }}</span></div>
+          <div style="display:flex;justify-content:space-between;gap:8px;font-size:11px;color:oklch(0.58 0.01 265)"><span style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis">{{ t.artist }}</span><span style="font-family:'Geist Mono',monospace;white-space:nowrap">{{ t.meta }}</span></div>
+          <div style="display:flex;gap:3px;min-height:4px"><sc-for list="{{ t.chops }}" as="c"><span style="width:14px;height:4px;border-radius:2px;background:{{ c.color }}"></span></sc-for></div>
+        </button>
+      </sc-for>
+    </div>
+    <div style="padding:12px 14px;border-top:1px solid oklch(0.27 0.008 265);font-size:11px;color:oklch(0.58 0.01 265);display:flex;justify-content:space-between"><span>Pads filled</span><span style="font-family:'Geist Mono',monospace;color:oklch(0.8 0.01 265)">{{ padsFilled }}</span></div>
+  </div>
+
+  <div style="min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;padding:14px 16px">
+    <div style="display:flex;align-items:center;gap:16px;flex:none">
+      <div style="min-width:0;display:flex;flex-direction:column;gap:5px">
+        <div style="display:flex;align-items:baseline;gap:10px;min-width:0"><span style="font-size:20px;font-weight:600;letter-spacing:-0.015em;white-space:nowrap">{{ trTitle }}</span><span style="font-size:13px;color:oklch(0.7 0.01 265);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ trArtist }}</span></div>
+        <div style="display:flex;gap:6px;font-family:'Geist Mono',monospace;font-size:11px;color:oklch(0.75 0.01 265)">
+          <span style="padding:2px 6px;border-radius:4px;background:oklch(0.235 0.008 265)">{{ trBpm }}</span>
+          <span style="padding:2px 6px;border-radius:4px;background:oklch(0.235 0.008 265)">{{ trKey }}</span>
+          <span style="padding:2px 6px;border-radius:4px;background:oklch(0.235 0.008 265)">{{ trDur }}</span>
+          <span style="padding:2px 6px;border-radius:4px;color:oklch(0.82 0.14 78);background:oklch(0.82 0.14 78 / .12)">{{ syncTxt }}</span>
+        </div>
+      </div>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:14px">
+        <span style="font-size:12px;color:oklch(0.7 0.01 265);text-align:right;max-width:300px;text-wrap:pretty">{{ modeHint }}</span>
+        <div style="display:flex;padding:3px;border-radius:9px;background:oklch(0.195 0.007 265);border:1px solid oklch(0.27 0.008 265)">
+          <button onClick="{{ setCapture }}" style="height:30px;padding:0 14px;border-radius:6px;display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;background:{{ capBg }};color:{{ capColor }}"><span style="width:7px;height:7px;border-radius:50%;background:oklch(0.66 0.21 25)"></span>Capture</button>
+          <button onClick="{{ setPerform }}" style="height:30px;padding:0 14px;border-radius:6px;display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;background:{{ perfBg }};color:{{ perfColor }}"><span style="width:7px;height:7px;border-radius:2px;background:oklch(0.82 0.14 78)"></span>Perform</button>
+        </div>
+      </div>
+    </div>
+
+    <div ref="{{ ovRef }}" onPointerDown="{{ ovDown }}" style="position:relative;height:46px;flex:none;border-radius:8px;background:oklch(0.13 0.005 265);border:1px solid oklch(0.27 0.008 265);overflow:hidden;cursor:pointer">
+      <div style="position:absolute;inset:5px 0;display:flex;align-items:center;gap:1px;pointer-events:none">
+        <sc-for list="{{ ovBars }}" as="b" hint-placeholder-count="120"><div style="flex:1;height:{{ b.h }};background:{{ b.c }};border-radius:1px"></div></sc-for>
+      </div>
+      <div style="position:absolute;top:0;bottom:0;left:{{ ovWinL }};width:{{ ovWinW }};background:oklch(1 0 0 / .06);border-left:1px solid oklch(1 0 0 / .3);border-right:1px solid oklch(1 0 0 / .3);pointer-events:none"></div>
+      <sc-for list="{{ ovFlags }}" as="f"><div style="position:absolute;top:0;left:{{ f.l }};width:2px;height:100%;background:{{ f.c }};pointer-events:none"><div style="width:7px;height:7px;background:{{ f.c }}"></div></div></sc-for>
+      <div style="position:absolute;top:0;bottom:0;left:{{ phOv }};width:2px;margin-left:-1px;background:white;pointer-events:none"></div>
+    </div>
+
+    <div style="flex:1;min-height:160px;position:relative;border-radius:10px;background:oklch(0.13 0.005 265);border:1px solid oklch(0.27 0.008 265);overflow:hidden;display:flex;flex-direction:column">
+      <div style="height:22px;flex:none;position:relative;border-bottom:1px solid oklch(0.22 0.006 265)">
+        <sc-for list="{{ ticks }}" as="t" hint-placeholder-count="8"><div style="position:absolute;left:{{ t.l }};top:0;bottom:0;border-left:1px solid oklch(0.3 0.008 265);padding-left:5px;font-family:'Geist Mono',monospace;font-size:10px;color:oklch(0.55 0.01 265);display:flex;align-items:center">{{ t.label }}</div></sc-for>
+      </div>
+      <div ref="{{ waveRef }}" onPointerDown="{{ waveDown }}" style="flex:1;position:relative;cursor:text">
+        <div style="position:absolute;left:0;right:0;top:50%;height:1px;background:oklch(0.22 0.006 265)"></div>
+        <div style="position:absolute;inset:26px 0 10px;display:flex;align-items:center;gap:1px;pointer-events:none">
+          <sc-for list="{{ bars }}" as="b" hint-placeholder-count="200"><div style="flex:1;min-width:1px;height:{{ b.h }};background:{{ b.c }};border-radius:1px"></div></sc-for>
+        </div>
+        <sc-for list="{{ regions }}" as="r">
+          <div style="position:absolute;top:0;bottom:0;left:{{ r.l }};width:{{ r.w }};background:{{ r.bg }};pointer-events:none">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:2px;background:{{ r.c }}"></div>
+            <button onPointerDown="{{ r.select }}" style="pointer-events:auto;position:absolute;left:0;top:0;height:20px;padding:0 8px 0 6px;display:flex;align-items:center;gap:6px;background:{{ r.c }};color:oklch(0.2 0.02 265);font-family:'Geist Mono',monospace;font-size:11px;font-weight:600;border-radius:0 0 6px 0;white-space:nowrap">{{ r.label }}<span style="font-family:Geist,sans-serif;font-weight:500;opacity:.8">{{ r.name }}</span></button>
+            <sc-if value="{{ r.selected }}">
+              <div style="position:absolute;right:0;top:0;bottom:0;width:2px;background:{{ r.c }}"></div>
+              <div onPointerDown="{{ r.dragStart }}" title="Drag start" style="pointer-events:auto;position:absolute;left:-7px;bottom:0;width:16px;height:40px;cursor:ew-resize;display:flex;justify-content:center;align-items:flex-end;padding-bottom:6px"><div style="width:10px;height:22px;border-radius:3px;background:{{ r.c }};box-shadow:0 0 0 2px oklch(0.13 0.005 265)"></div></div>
+              <div onPointerDown="{{ r.dragEnd }}" title="Drag end" style="pointer-events:auto;position:absolute;right:-7px;bottom:0;width:16px;height:40px;cursor:ew-resize;display:flex;justify-content:center;align-items:flex-end;padding-bottom:6px"><div style="width:10px;height:22px;border-radius:3px;background:{{ r.c }};box-shadow:0 0 0 2px oklch(0.13 0.005 265)"></div></div>
+            </sc-if>
+          </div>
+        </sc-for>
+        <div style="position:absolute;top:-22px;bottom:0;left:{{ ph }};width:2px;margin-left:-1px;background:white;box-shadow:0 0 10px oklch(1 0 0 / .45);pointer-events:none"><div style="position:absolute;top:0;left:-4px;width:10px;height:7px;background:white;clip-path:polygon(0 0,100% 0,50% 100%)"></div></div>
+      </div>
+      <div style="position:absolute;right:10px;bottom:10px;display:flex;gap:2px;padding:2px;border-radius:7px;background:oklch(0.2 0.007 265 / .92);border:1px solid oklch(0.29 0.008 265)">
+        <sc-for list="{{ zooms }}" as="z" hint-placeholder-count="3"><button onClick="{{ z.set }}" style="height:22px;padding:0 8px;border-radius:5px;font-family:'Geist Mono',monospace;font-size:10px;background:{{ z.bg }};color:{{ z.color }}">{{ z.label }}</button></sc-for>
+      </div>
+    </div>
+
+    <div style="flex:none;height:146px;border-radius:10px;background:oklch(0.195 0.007 265);border:1px solid oklch(0.27 0.008 265);display:flex">
+      <sc-if value="{{ selEmpty }}">
+        <div style="flex:1;display:flex;align-items:center;justify-content:center;gap:12px;color:oklch(0.7 0.01 265);font-size:13px">
+          <span style="font-family:'Geist Mono',monospace;font-size:12px;font-weight:600;min-width:24px;height:24px;border-radius:6px;display:grid;place-items:center;border:1px dashed oklch(0.4 0.01 265)">{{ selLabel }}</span>{{ emptyMsg }}
+        </div>
+      </sc-if>
+      <sc-if value="{{ selFilled }}" hint-placeholder-val="{{ true }}">
+        <div style="flex:1;min-width:0;display:grid;grid-template-columns:256px minmax(0,1fr) 216px">
+          <div style="padding:12px 14px;display:flex;flex-direction:column;gap:7px;border-right:1px solid oklch(0.27 0.008 265);min-width:0">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-family:'Geist Mono',monospace;font-size:11px;font-weight:600;min-width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:{{ selColor }};color:oklch(0.2 0.02 265)">{{ selLabel }}</span>
+              <input value="{{ selName }}" onChange="{{ renameSel }}" style="flex:1;min-width:0;background:transparent;border:0;border-bottom:1px solid transparent;color:oklch(0.95 0.004 265);font:inherit;font-size:14px;font-weight:600;outline:none;padding:2px 0" style-focus="border-bottom:1px solid oklch(0.4 0.01 265)">
+            </div>
+            <span style="font-size:11px;color:oklch(0.58 0.01 265);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ selSrc }}</span>
+            <div style="display:flex;flex-direction:column;gap:4px;margin-top:2px">
+              <sc-for list="{{ selFields }}" as="f" hint-placeholder-count="3">
+                <div style="display:grid;grid-template-columns:50px 1fr auto;align-items:center;gap:8px;height:22px">
+                  <span style="font-size:11px;color:oklch(0.58 0.01 265)">{{ f.label }}</span>
+                  <span style="font-family:'Geist Mono',monospace;font-size:12px;white-space:nowrap">{{ f.val }}</span>
+                  <div style="display:flex;gap:2px;opacity:{{ f.op }}">
+                    <button onClick="{{ f.dec }}" style="width:22px;height:20px;border-radius:5px;background:oklch(0.235 0.008 265);color:oklch(0.8 0.01 265)">‹</button>
+                    <button onClick="{{ f.inc }}" style="width:22px;height:20px;border-radius:5px;background:oklch(0.235 0.008 265);color:oklch(0.8 0.01 265)">›</button>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-around;padding:0 10px;min-width:0">
+            <sc-for list="{{ knobs }}" as="k" hint-placeholder-count="6">
+              <div onPointerDown="{{ k.down }}" onDoubleClick="{{ k.reset }}" title="Drag up/down · double-click to reset" style="display:flex;flex-direction:column;align-items:center;gap:5px;cursor:ns-resize;width:74px">
+                <div style="position:relative;width:46px;height:46px">
+                  <svg width="46" height="46" viewBox="0 0 46 46" style="position:absolute;inset:0"><circle cx="23" cy="23" r="20" fill="none" stroke="oklch(0.3 0.008 265)" stroke-width="3" stroke-linecap="round" stroke-dasharray="94.25 200" transform="rotate(135 23 23)"></circle><circle cx="23" cy="23" r="20" fill="none" stroke="{{ k.color }}" stroke-width="3" stroke-linecap="round" stroke-dasharray="{{ k.dash }}" transform="rotate(135 23 23)"></circle></svg>
+                  <div style="position:absolute;inset:8px;border-radius:50%;background:oklch(0.27 0.008 265);box-shadow:inset 0 1px 0 oklch(1 0 0 / .09),0 2px 4px rgba(0,0,0,.45)"><div style="position:absolute;left:50%;top:3px;width:2px;height:8px;margin-left:-1px;border-radius:1px;background:oklch(0.95 0.004 265);transform-origin:1px 12px;transform:{{ k.rot }}"></div></div>
+                </div>
+                <span style="font-family:'Geist Mono',monospace;font-size:11px;white-space:nowrap">{{ k.val }}</span>
+                <span style="font-size:10px;color:oklch(0.58 0.01 265);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap">{{ k.label }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="padding:12px 14px;display:flex;flex-direction:column;gap:9px;border-left:1px solid oklch(0.27 0.008 265)">
+            <span style="font-size:10px;color:oklch(0.58 0.01 265);letter-spacing:.06em;text-transform:uppercase">Playback</span>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);padding:2px;border-radius:7px;background:oklch(0.16 0.006 265)">
+              <sc-for list="{{ modeBtns }}" as="m" hint-placeholder-count="3"><button onClick="{{ m.pick }}" style="height:24px;border-radius:5px;font-size:11px;font-weight:500;background:{{ m.bg }};color:{{ m.color }}">{{ m.label }}</button></sc-for>
+            </div>
+            <sc-for list="{{ toggles }}" as="t" hint-placeholder-count="2">
+              <button onClick="{{ t.toggle }}" style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:oklch(0.8 0.01 265)"><span>{{ t.label }}</span><span style="width:26px;height:15px;border-radius:8px;background:{{ t.track }};position:relative;flex:none"><span style="position:absolute;top:2px;left:{{ t.kl }};width:11px;height:11px;border-radius:50%;background:white"></span></span></button>
+            </sc-for>
+            <button onClick="{{ clearSel }}" style="margin-top:auto;font-size:11px;color:oklch(0.58 0.01 265);text-align:left" style-hover="color:oklch(0.66 0.21 25)">Clear pad</button>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+
+    <div style="flex:none;height:104px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px">
+      <sc-for list="{{ padTiles }}" as="p" hint-placeholder-count="8">
+        <button onPointerDown="{{ p.down }}" onPointerUp="{{ p.up }}" style="position:relative;border-radius:10px;background:{{ p.bg }};border:{{ p.border }};outline:{{ p.outline }};outline-offset:2px;transform:{{ p.tf }};filter:{{ p.filter }};transition:transform .08s,filter .08s;display:flex;flex-direction:column;padding:8px 9px;gap:6px;text-align:left;color:{{ p.ink }};box-shadow:{{ p.shadow }};overflow:hidden;min-width:0">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-family:'Geist Mono',monospace;font-size:11px;font-weight:600;min-width:20px;height:20px;padding:0 5px;border-radius:5px;display:grid;place-items:center;background:{{ p.capBg }};color:{{ p.capInk }}">{{ p.label }}</span><span style="font-family:'Geist Mono',monospace;font-size:10px;opacity:.8">{{ p.dur }}</span></div>
+          <div style="flex:1;display:flex;align-items:center;gap:1px;min-height:0">
+            <sc-for list="{{ p.mini }}" as="m"><div style="flex:1;height:{{ m.h }};background:{{ m.c }};border-radius:1px"></div></sc-for>
+            <span style="font-size:11px;line-height:1.3">{{ p.hint }}</span>
+          </div>
+          <span style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ p.name }}</span>
+        </button>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isSketch }}">
+<div style="flex:1;min-width:0;display:grid;grid-template-columns:236px minmax(0,1fr) 216px">
+  <div style="border-right:1px solid oklch(0.27 0.008 265);background:oklch(0.195 0.007 265);overflow:auto;display:flex;flex-direction:column">
+    <div style="padding:14px 12px 4px;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 2px"><span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:oklch(0.62 0.01 265);font-weight:600">Groove</span><span style="font-size:11px;color:oklch(0.55 0.01 265)">Rhythm</span></div>
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <sc-for list="{{ grooveRows }}" as="g" hint-placeholder-count="5">
+          <button onClick="{{ g.pick }}" style="padding:8px 10px;border-radius:8px;background:{{ g.bg }};display:flex;flex-direction:column;gap:7px;text-align:left">
+            <div style="display:flex;justify-content:space-between"><span style="font-size:13px;font-weight:500;color:{{ g.color }}">{{ g.name }}</span><span style="font-family:'Geist Mono',monospace;font-size:10px;color:oklch(0.55 0.01 265)">{{ g.bpm }}</span></div>
+            <div style="display:grid;grid-template-columns:repeat(16,1fr);gap:2px"><sc-for list="{{ g.dots }}" as="d"><span style="height:4px;border-radius:1px;background:{{ d.c }}"></span></sc-for></div>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+    <div style="padding:12px 12px 4px;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 2px"><span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:oklch(0.62 0.01 265);font-weight:600">Kit</span><span style="font-size:11px;color:oklch(0.55 0.01 265)">Sounds</span></div>
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <sc-for list="{{ kitRows }}" as="k" hint-placeholder-count="5">
+          <button onClick="{{ k.pick }}" style="padding:7px 10px;border-radius:8px;background:{{ k.bg }};display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px"><span style="font-size:13px;font-weight:500;color:{{ k.color }}">{{ k.name }}</span><span style="font-size:10px;color:oklch(0.55 0.01 265);white-space:nowrap">{{ k.sub }}</span></button>
+        </sc-for>
+      </div>
+      <span style="font-size:11px;color:oklch(0.55 0.01 265);line-height:1.45;padding:0 2px;text-wrap:pretty">Grooves and kits are independent. Swap either one and the other stays put.</span>
+    </div>
+    <div style="padding:14px 12px;display:flex;flex-direction:column;gap:10px;border-top:1px solid oklch(0.27 0.008 265);margin-top:8px">
+      <span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:oklch(0.62 0.01 265);font-weight:600;padding:0 2px">Feel</span>
+      <div style="display:flex;flex-direction:column;gap:4px;padding:0 2px">
+        <div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:oklch(0.8 0.01 265)">Swing</span><span style="font-family:'Geist Mono',monospace;color:oklch(0.82 0.14 78)">{{ swingTxt }}</span></div>
+        <input type="range" min="0" max="75" value="{{ swing }}" onChange="{{ setSwing }}" style="width:100%;margin:0">
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;padding:0 2px">
+        <span style="font-size:12px;color:oklch(0.8 0.01 265)">Quantize grid</span>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);padding:2px;border-radius:7px;background:oklch(0.16 0.006 265)">
+          <sc-for list="{{ quantBtns }}" as="q" hint-placeholder-count="4"><button onClick="{{ q.pick }}" style="height:24px;border-radius:5px;font-family:'Geist Mono',monospace;font-size:10px;background:{{ q.bg }};color:{{ q.color }}">{{ q.label }}</button></sc-for>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;padding:14px 16px;overflow-y:auto">
+    <div style="flex:none;border-radius:10px;background:oklch(0.195 0.007 265);border:1px solid oklch(0.27 0.008 265);padding:12px 14px 12px;display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px">
+        <span style="font-size:14px;font-weight:600">Drum rack</span>
+        <span style="font-size:12px;color:oklch(0.7 0.01 265)">{{ rackSub }}</span>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:10px">
+          <span style="font-size:11px;color:oklch(0.58 0.01 265)">Pattern</span>
+          <div style="display:flex;padding:2px;border-radius:7px;background:oklch(0.16 0.006 265)">
+            <sc-for list="{{ varBtns }}" as="v" hint-placeholder-count="4"><button onClick="{{ v.pick }}" style="width:28px;height:24px;border-radius:5px;font-family:'Geist Mono',monospace;font-size:11px;font-weight:600;background:{{ v.bg }};color:{{ v.color }}">{{ v.label }}</button></sc-for>
+          </div>
+          <div style="display:flex;padding:2px;border-radius:7px;background:oklch(0.16 0.006 265)">
+            <sc-for list="{{ viewBtns }}" as="v" hint-placeholder-count="2"><button onClick="{{ v.pick }}" style="height:24px;padding:0 10px;border-radius:5px;font-size:11px;font-weight:500;background:{{ v.bg }};color:{{ v.color }}">{{ v.label }}</button></sc-for>
+          </div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:14px 180px 64px 48px 30px minmax(0,1fr);gap:10px;align-items:end;height:16px">
+        <span></span><span></span><span style="font-size:10px;color:oklch(0.55 0.01 265)">Vol</span><span></span><span></span>
+        <div style="display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px">
+          <sc-for list="{{ stepNums }}" as="n" hint-placeholder-count="16"><span style="font-family:'Geist Mono',monospace;font-size:9px;color:{{ n.c }};padding-left:2px">{{ n.t }}</span></sc-for>
+        </div>
+      </div>
+      <sc-for list="{{ chRows }}" as="c" hint-placeholder-count="5">
+        <div style="display:flex;flex-direction:column">
+        <div style="display:grid;grid-template-columns:14px 180px 64px 48px 30px minmax(0,1fr);gap:10px;align-items:center;height:34px">
+          <button onClick="{{ c.mute }}" title="Mute" style="width:12px;height:12px;border-radius:50%;background:{{ c.led }};box-shadow:{{ c.ledGlow }}"></button>
+          <button onPointerDown="{{ c.hit }}" style="height:32px;border-radius:7px;background:{{ c.nameBg }};display:flex;align-items:center;gap:9px;padding:0 9px;text-align:left;transition:background .1s;min-width:0">
+            <span style="font-family:'Geist Mono',monospace;font-size:10px;font-weight:600;width:18px;height:18px;border-radius:4px;display:grid;place-items:center;background:oklch(0.16 0.006 265);color:oklch(0.75 0.01 265);flex:none">{{ c.key }}</span>
+            <span style="display:flex;flex-direction:column;min-width:0;line-height:1.2"><span style="font-size:12px;font-weight:600">{{ c.name }}</span><span style="font-size:10px;color:{{ c.sampleColor }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.sample }}</span></span>
+          </button>
+          <div onPointerDown="{{ c.volDown }}" style="height:16px;display:flex;align-items:center;cursor:ew-resize"><div style="flex:1;height:5px;border-radius:3px;background:oklch(0.29 0.008 265);position:relative"><div style="position:absolute;left:0;top:0;bottom:0;width:{{ c.volW }};background:oklch(0.75 0.01 265);border-radius:3px"></div></div></div>
+          <button onClick="{{ c.replace }}" title="Replace with your own sample" style="height:26px;border-radius:6px;background:oklch(0.235 0.008 265);color:oklch(0.75 0.01 265);font-size:11px" style-hover="color:oklch(0.95 0.004 265)">Swap</button>
+          <button onClick="{{ c.togglePr }}" title="Piano roll" style="height:26px;border-radius:6px;background:{{ c.prBg }};display:grid;place-items:center">
+            <span style="position:relative;display:flex;gap:1px;width:14px;height:12px"><span style="flex:1;background:{{ c.prInk }};border-radius:0 0 1px 1px"></span><span style="flex:1;background:{{ c.prInk }};border-radius:0 0 1px 1px"></span><span style="flex:1;background:{{ c.prInk }};border-radius:0 0 1px 1px"></span><span style="position:absolute;left:3px;top:0;width:3px;height:7px;background:{{ c.prBg }}"></span><span style="position:absolute;left:8px;top:0;width:3px;height:7px;background:{{ c.prBg }}"></span></span>
+          </button>
+          <div style="display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;opacity:{{ c.op }}">
+            <sc-for list="{{ c.steps }}" as="s"><button onPointerDown="{{ s.click }}" style="height:30px;border-radius:5px;background:{{ s.bg }};box-shadow:{{ s.sh }};position:relative;overflow:hidden"><div style="position:absolute;left:3px;right:3px;bottom:0;height:{{ s.vh }};background:oklch(0.82 0.14 78);border-radius:2px 2px 0 0"></div><div style="position:absolute;left:0;right:0;bottom:0;height:{{ s.tail }};background:oklch(0.82 0.14 78 / .75)"></div><span style="position:absolute;inset:0;display:grid;place-items:center;font-family:'Geist Mono',monospace;font-size:9px;font-weight:600;color:oklch(0.2 0.02 78);pointer-events:none">{{ s.lbl }}</span></button></sc-for>
+          </div>
+        </div>
+        <sc-if value="{{ c.prOpen }}">
+          <div style="margin:6px 0 10px;border-radius:9px;background:oklch(0.165 0.006 265);border:1px solid oklch(0.82 0.14 78 / .35);display:flex;flex-direction:column">
+            <div style="display:flex;align-items:center;gap:12px;padding:8px 10px;border-bottom:1px solid oklch(0.25 0.008 265);flex-wrap:wrap">
+              <span style="font-size:13px;font-weight:600">Piano roll</span>
+              <span style="font-size:12px;color:oklch(0.7 0.01 265);white-space:nowrap">{{ prTitle }}</span>
+              <div style="margin-left:auto;display:flex;align-items:center;gap:12px">
+                <div style="display:flex;align-items:center;gap:4px"><span style="font-size:11px;color:oklch(0.58 0.01 265);margin-right:2px">Root</span><button onClick="{{ prRootDown }}" style="width:20px;height:22px;border-radius:5px;background:oklch(0.235 0.008 265)">‹</button><span style="font-family:'Geist Mono',monospace;font-size:12px;color:oklch(0.82 0.14 78);min-width:34px;text-align:center">{{ prRootName }}</span><button onClick="{{ prRootUp }}" style="width:20px;height:22px;border-radius:5px;background:oklch(0.235 0.008 265)">›</button></div>
+                <div style="display:flex;align-items:center;gap:4px"><span style="font-size:11px;color:oklch(0.58 0.01 265);margin-right:2px">Octave</span><button onClick="{{ prOctDown }}" style="width:20px;height:22px;border-radius:5px;background:oklch(0.235 0.008 265)">–</button><span style="font-family:'Geist Mono',monospace;font-size:11px;min-width:70px;text-align:center">{{ prRange }}</span><button onClick="{{ prOctUp }}" style="width:20px;height:22px;border-radius:5px;background:oklch(0.235 0.008 265)">+</button></div>
+                <div style="display:flex;align-items:center;gap:6px"><span style="font-size:11px;color:oklch(0.58 0.01 265)">Draw</span><div style="display:flex;padding:2px;border-radius:7px;background:oklch(0.13 0.005 265)"><sc-for list="{{ prLenBtns }}" as="l"><button onClick="{{ l.pick }}" style="height:22px;padding:0 7px;border-radius:5px;font-family:'Geist Mono',monospace;font-size:10px;background:{{ l.bg }};color:{{ l.color }}">{{ l.label }}</button></sc-for></div></div>
+                <button onClick="{{ togglePrVel }}" style="display:flex;align-items:center;gap:7px;font-size:11px;color:oklch(0.8 0.01 265)">Velocity<span style="width:26px;height:15px;border-radius:8px;background:{{ prVelTrack }};position:relative"><span style="position:absolute;top:2px;left:{{ prVelKl }};width:11px;height:11px;border-radius:50%;background:white"></span></span></button>
+                <button onClick="{{ prClear }}" style="height:24px;padding:0 9px;border-radius:6px;background:oklch(0.235 0.008 265);font-size:11px;color:oklch(0.8 0.01 265)">Clear</button>
+                <button onClick="{{ prClose }}" style="height:24px;padding:0 10px;border-radius:6px;background:oklch(0.82 0.14 78);color:oklch(0.2 0.02 78);font-size:11px;font-weight:600">Collapse</button>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:62px minmax(0,1fr);row-gap:6px;padding:8px 10px 6px">
+              <div style="display:flex;flex-direction:column;border-radius:5px 0 0 5px;overflow:hidden">
+                <sc-for list="{{ prKeys }}" as="k" hint-placeholder-count="24"><button onPointerDown="{{ k.play }}" style="height:13px;flex:none;background:{{ k.bg }};border-bottom:1px solid oklch(0.3 0.008 265);display:flex;align-items:center;justify-content:flex-end;padding-right:5px;font-family:'Geist Mono',monospace;font-size:8.5px;font-weight:600;color:{{ k.ink }}">{{ k.label }}</button></sc-for>
+              </div>
+              <div ref="{{ prRef }}" onPointerDown="{{ prDown }}" onContextMenu="{{ prCtx }}" style="position:relative;height:312px;background:oklch(0.15 0.006 265);cursor:crosshair;overflow:hidden;border-radius:0 5px 5px 0">
+                <sc-for list="{{ prKeys }}" as="k"><div style="position:absolute;left:0;right:0;top:{{ k.top }};height:13px;background:{{ k.rowBg }};border-bottom:1px solid oklch(0.2 0.006 265);pointer-events:none"></div></sc-for>
+                <div style="position:absolute;inset:0;background:linear-gradient(90deg,oklch(0.36 0.008 265) 1px,transparent 1px) 0 0/25% 100%,linear-gradient(90deg,oklch(0.23 0.008 265) 1px,transparent 1px) 0 0/6.25% 100%;pointer-events:none"></div>
+                <sc-for list="{{ prNotes }}" as="n"><div onPointerDown="{{ n.down }}" onDoubleClick="{{ n.del }}" onContextMenu="{{ n.del }}" style="position:absolute;left:{{ n.l }};top:{{ n.t }};width:{{ n.w }};height:12px;margin-left:1px;border-radius:3px;background:{{ n.bg }};outline:{{ n.ol }};outline-offset:1px;cursor:grab;display:flex;align-items:center;padding-left:4px;font-family:'Geist Mono',monospace;font-size:8.5px;font-weight:600;color:oklch(0.2 0.02 78);overflow:hidden;white-space:nowrap">{{ n.label }}<div onPointerDown="{{ n.size }}" style="position:absolute;right:0;top:0;bottom:0;width:7px;cursor:ew-resize;background:oklch(0.2 0.02 78 / .22)"></div></div></sc-for>
+                <sc-if value="{{ prAbove }}"><span style="position:absolute;top:4px;right:6px;padding:1px 6px;border-radius:4px;background:oklch(0.235 0.008 265);font-size:10px;color:oklch(0.82 0.14 78);pointer-events:none">{{ prAboveTxt }}</span></sc-if>
+                <sc-if value="{{ prBelow }}"><span style="position:absolute;bottom:4px;right:6px;padding:1px 6px;border-radius:4px;background:oklch(0.235 0.008 265);font-size:10px;color:oklch(0.82 0.14 78);pointer-events:none">{{ prBelowTxt }}</span></sc-if>
+                <div style="position:absolute;top:0;bottom:0;left:{{ prPh }};width:2px;margin-left:-1px;background:white;opacity:{{ prPhOp }};pointer-events:none"></div>
+              </div>
+              <sc-if value="{{ prVel }}">
+                <span style="font-size:9px;color:oklch(0.55 0.01 265);text-transform:uppercase;letter-spacing:.06em;align-self:end;padding-bottom:3px">Vel</span>
+                <div style="position:relative;height:40px;background:oklch(0.15 0.006 265);border-radius:5px;overflow:hidden"><sc-for list="{{ prVelBars }}" as="b"><div onPointerDown="{{ b.down }}" style="position:absolute;bottom:0;left:{{ b.l }};width:calc(6.25% - 4px);height:{{ b.h }};background:{{ b.c }};border-radius:2px 2px 0 0;cursor:ns-resize"></div></sc-for></div>
+              </sc-if>
+            </div>
+            <div style="padding:0 10px 8px 72px;font-size:11px;color:oklch(0.55 0.01 265)">Click to draw, drag to move, drag a note's right edge to resize, double-click or right-click to delete. ↑ ↓ transposes the selected note. These are the same notes as the steps above.</div>
+          </div>
+        </sc-if>
+        </div>
+      </sc-for>
+      <div style="display:grid;grid-template-columns:14px 180px minmax(0,1fr);gap:10px;align-items:center;height:32px;margin-top:2px">
+        <span></span>
+        <button onClick="{{ addChannel }}" style="height:28px;border-radius:7px;border:1px dashed oklch(0.33 0.008 265);color:oklch(0.7 0.01 265);font-size:12px;opacity:{{ addOp }}">+ Add channel</button>
+        <span style="font-size:11px;color:oklch(0.55 0.01 265)">Click steps to toggle. Swap loads your own one-shot. The keyboard icon opens a channel's piano roll for pitch.</span>
+      </div>
+    </div>
+
+    <div style="flex:{{ perfFlex }};min-height:{{ perfMinH }};border-radius:10px;background:oklch(0.195 0.007 265);border:1px solid oklch(0.27 0.008 265);padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span style="font-size:14px;font-weight:600">Performance</span>
+        <span style="font-size:12px;color:oklch(0.7 0.01 265)">{{ perfSub }}</span>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
+          <div style="display:flex;padding:2px;border-radius:7px;background:oklch(0.16 0.006 265)">
+            <sc-for list="{{ lenBtns }}" as="l" hint-placeholder-count="2"><button onClick="{{ l.pick }}" style="height:24px;padding:0 10px;border-radius:5px;font-size:11px;font-weight:500;background:{{ l.bg }};color:{{ l.color }}">{{ l.label }}</button></sc-for>
+          </div>
+          <button onClick="{{ quantizeAll }}" style="height:28px;padding:0 10px;border-radius:7px;background:oklch(0.235 0.008 265);font-size:12px">Quantize <span style="font-family:'Geist Mono',monospace;color:oklch(0.7 0.01 265)">{{ quant }}</span></button>
+          <button onClick="{{ clearNotes }}" style="height:28px;padding:0 10px;border-radius:7px;background:oklch(0.235 0.008 265);font-size:12px;color:oklch(0.8 0.01 265)">Clear</button>
+          <button onClick="{{ toggleRec }}" style="height:28px;padding:0 12px;border-radius:7px;background:{{ recBg }};color:{{ recInk }};font-size:12px;font-weight:600;display:flex;align-items:center;gap:7px;min-width:118px;justify-content:center"><span style="width:8px;height:8px;border-radius:50%;background:{{ recDot }}"></span>{{ recLabel }}</button>
+        </div>
+      </div>
+      <sc-if value="{{ perfOpen }}" hint-placeholder-val="{{ true }}">
+      <div style="flex:1;min-height:0;display:grid;grid-template-columns:132px minmax(0,1fr);grid-template-rows:18px minmax(0,1fr) 52px;column-gap:10px;row-gap:4px">
+        <span></span>
+        <div style="position:relative;font-family:'Geist Mono',monospace;font-size:10px;color:oklch(0.58 0.01 265)">
+          <sc-for list="{{ barLabels }}" as="b" hint-placeholder-count="4"><span style="position:absolute;left:{{ b.l }};top:2px;padding-left:4px;border-left:1px solid oklch(0.34 0.008 265)">{{ b.t }}</span></sc-for>
+        </div>
+        <div style="display:grid;grid-template-rows:repeat(8,minmax(0,1fr))">
+          <sc-for list="{{ laneLabels }}" as="l" hint-placeholder-count="8"><div style="display:flex;align-items:center;gap:7px;font-size:11px;color:{{ l.color }};min-width:0"><span style="width:16px;height:16px;border-radius:4px;background:{{ l.c }};color:oklch(0.2 0.02 265);font-family:'Geist Mono',monospace;font-size:10px;font-weight:600;display:grid;place-items:center;flex:none">{{ l.k }}</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ l.name }}</span></div></sc-for>
+        </div>
+        <div ref="{{ rollRef }}" onPointerDown="{{ rollDown }}" style="position:relative;border-radius:6px;background:oklch(0.15 0.006 265);overflow:hidden;cursor:crosshair">
+          <div style="position:absolute;inset:0;display:grid;grid-template-rows:repeat(8,1fr);pointer-events:none"><sc-for list="{{ laneLabels }}" as="l"><div style="border-bottom:1px solid oklch(0.19 0.006 265);background:{{ l.rowBg }}"></div></sc-for></div>
+          <div style="position:absolute;inset:0;background:{{ gridBg }};pointer-events:none"></div>
+          <sc-for list="{{ notesV }}" as="n"><div onPointerDown="{{ n.down }}" style="position:absolute;left:{{ n.l }};top:{{ n.t }};width:{{ n.w }};height:{{ n.h }};border-radius:4px;background:{{ n.bg }};outline:{{ n.ol }};outline-offset:1px;cursor:grab;box-shadow:inset 0 1px 0 oklch(1 0 0 / .3)"></div></sc-for>
+          <sc-if value="{{ counting }}"><div style="position:absolute;inset:0;display:grid;place-items:center;background:oklch(0.13 0.005 265 / .55);pointer-events:none"><div style="display:flex;flex-direction:column;align-items:center;gap:4px"><span style="font-family:'Geist Mono',monospace;font-size:56px;font-weight:600;color:oklch(0.66 0.21 25)">{{ countNum }}</span><span style="font-size:12px;color:oklch(0.8 0.01 265)">Count-in. Play pads on the downbeat.</span></div></div></sc-if>
+          <div style="position:absolute;top:0;bottom:0;left:{{ perfPh }};width:2px;margin-left:-1px;background:{{ perfPhC }};pointer-events:none"></div>
+        </div>
+        <div style="font-size:10px;color:oklch(0.55 0.01 265);text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:flex-end;padding-bottom:4px">Velocity</div>
+        <div ref="{{ velRef }}" style="position:relative;border-radius:6px;background:oklch(0.15 0.006 265);overflow:hidden">
+          <sc-for list="{{ velBars }}" as="v"><div onPointerDown="{{ v.down }}" style="position:absolute;bottom:0;left:{{ v.l }};width:5px;height:{{ v.h }};background:{{ v.c }};border-radius:2px 2px 0 0;cursor:ns-resize"></div></sc-for>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;font-size:12px;color:oklch(0.7 0.01 265);height:28px;flex:none">
+        <sc-if value="{{ hasSelNote }}">
+          <span style="display:flex;align-items:center;gap:7px;color:oklch(0.95 0.004 265);font-weight:500"><span style="width:10px;height:10px;border-radius:3px;background:{{ snColor }}"></span>{{ snName }}</span>
+          <span style="font-family:'Geist Mono',monospace">{{ snPos }}</span>
+          <div style="display:flex;align-items:center;gap:4px"><span>Length</span><button onClick="{{ snLenDec }}" style="width:22px;height:22px;border-radius:5px;background:oklch(0.235 0.008 265)">–</button><span style="font-family:'Geist Mono',monospace;min-width:44px;text-align:center;color:oklch(0.95 0.004 265)">{{ snLen }}</span><button onClick="{{ snLenInc }}" style="width:22px;height:22px;border-radius:5px;background:oklch(0.235 0.008 265)">+</button></div>
+          <div style="display:flex;align-items:center;gap:4px"><span>Velocity</span><button onClick="{{ snVelDec }}" style="width:22px;height:22px;border-radius:5px;background:oklch(0.235 0.008 265)">–</button><span style="font-family:'Geist Mono',monospace;min-width:30px;text-align:center;color:oklch(0.95 0.004 265)">{{ snVel }}</span><button onClick="{{ snVelInc }}" style="width:22px;height:22px;border-radius:5px;background:oklch(0.235 0.008 265)">+</button></div>
+          <button onClick="{{ delNote }}" style="margin-left:auto;height:24px;padding:0 10px;border-radius:6px;background:oklch(0.235 0.008 265);color:oklch(0.75 0.15 25)">Delete</button>
+        </sc-if>
+        <sc-if value="{{ noSelNote }}" hint-placeholder-val="{{ true }}">
+          <span style="color:oklch(0.58 0.01 265)">Click the grid to draw a note, drag notes to move them, drag velocity bars to shape dynamics. Press R to record over the loop.</span>
+        </sc-if>
+      </div>
+      </sc-if>
+    </div>
+  </div>
+
+  <div style="border-left:1px solid oklch(0.27 0.008 265);background:oklch(0.195 0.007 265);padding:14px 12px;display:flex;flex-direction:column;gap:12px;overflow:auto">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 2px"><span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:oklch(0.62 0.01 265);font-weight:600">Sample pads</span><span style="font-family:'Geist Mono',monospace;font-size:11px;color:oklch(0.55 0.01 265)">{{ padsFilled }}</span></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+      <sc-for list="{{ padTiles }}" as="p" hint-placeholder-count="8">
+        <button onPointerDown="{{ p.down }}" onPointerUp="{{ p.up }}" style="height:60px;border-radius:8px;background:{{ p.bg }};border:{{ p.border }};transform:{{ p.tf }};filter:{{ p.filter }};color:{{ p.ink }};box-shadow:{{ p.shadow }};padding:7px 8px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;transition:transform .08s,filter .08s;min-width:0">
+          <span style="font-family:'Geist Mono',monospace;font-size:10px;font-weight:600;min-width:18px;height:18px;padding:0 4px;border-radius:4px;display:grid;place-items:center;background:{{ p.capBg }};color:{{ p.capInk }}">{{ p.label }}</span>
+          <span style="font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">{{ p.name }}</span>
+        </button>
+      </sc-for>
+    </div>
+    <span style="font-size:11px;color:oklch(0.55 0.01 265);line-height:1.45;padding:0 2px">Tap pads or press A S D F J K L ; to play chops in time with the drums.</span>
+    <div style="height:1px;background:oklch(0.27 0.008 265)"></div>
+    <span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:oklch(0.62 0.01 265);font-weight:600;padding:0 2px">Drum keys</span>
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <sc-for list="{{ drumKeys }}" as="d" hint-placeholder-count="5">
+        <button onPointerDown="{{ d.hit }}" style="display:flex;align-items:center;gap:9px;height:28px;padding:0 6px;border-radius:6px;background:{{ d.bg }};text-align:left;transition:background .1s"><span style="font-family:'Geist Mono',monospace;font-size:10px;font-weight:600;width:18px;height:18px;border-radius:4px;display:grid;place-items:center;background:oklch(0.16 0.006 265);color:oklch(0.75 0.01 265)">{{ d.key }}</span><span style="font-size:12px">{{ d.name }}</span></button>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isExport }}">
+<div style="flex:1;min-width:0;overflow:auto">
+  <div style="max-width:1200px;margin:0 auto;padding:24px 24px 48px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+      <div style="display:flex;align-items:flex-end;gap:16px">
+        <div><div style="font-size:24px;font-weight:600;letter-spacing:-0.02em">Export</div><div style="font-size:13px;color:oklch(0.7 0.01 265);margin-top:4px">{{ expMeta }}</div></div>
+        <div style="margin-left:auto;display:flex;padding:3px;border-radius:9px;background:oklch(0.195 0.007 265);border:1px solid oklch(0.27 0.008 265)">
+          <sc-for list="{{ presetBtns }}" as="b" hint-placeholder-count="3"><button onClick="{{ b.pick }}" style="height:28px;padding:0 12px;border-radius:6px;font-size:12px;font-weight:500;background:{{ b.bg }};color:{{ b.color }}">{{ b.label }}</button></sc-for>
+        </div>
+      </div>
+      <sc-for list="{{ expGroups }}" as="g" hint-placeholder-count="5">
+        <div style="border-radius:10px;background:oklch(0.195 0.007 265);border:1px solid oklch(0.27 0.008 265);overflow:hidden">
+          <div style="display:flex;align-items:center;gap:12px;padding:12px 14px">
+            <button onClick="{{ g.toggle }}" style="width:18px;height:18px;border-radius:5px;border:1.5px solid {{ g.ckBorder }};background:{{ g.ckBg }};display:grid;place-items:center;flex:none"><span style="width:9px;height:5px;border-left:2px solid oklch(0.2 0.02 78);border-bottom:2px solid oklch(0.2 0.02 78);transform:translateY(-1px) rotate(-45deg);opacity:{{ g.ckOp }}"></span></button>
+            <div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:14px;font-weight:600">{{ g.title }}</span><span style="font-size:12px;color:oklch(0.65 0.01 265)">{{ g.desc }}</span></div>
+            <div style="margin-left:auto;display:flex;align-items:center;gap:10px;flex:none">
+              <span style="font-family:'Geist Mono',monospace;font-size:11px;color:oklch(0.58 0.01 265)">{{ g.meta }}</span>
+              <div style="display:flex;padding:2px;border-radius:7px;background:oklch(0.16 0.006 265)">
+                <sc-for list="{{ g.opts }}" as="o"><button onClick="{{ o.pick }}" style="height:22px;padding:0 8px;border-radius:5px;font-family:'Geist Mono',monospace;font-size:10px;background:{{ o.bg }};color:{{ o.color }}">{{ o.label }}</button></sc-for>
+              </div>
+            </div>
+          </div>
+          <div style="border-top:1px solid oklch(0.25 0.008 265);padding:6px 8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px;opacity:{{ g.op }}">
+            <sc-for list="{{ g.items }}" as="it">
+              <button onClick="{{ it.toggle }}" style="display:flex;align-items:center;gap:10px;padding:7px 6px;border-radius:6px;text-align:left;min-width:0" style-hover="background:oklch(0.22 0.007 265)">
+                <span style="width:14px;height:14px;border-radius:4px;border:1.5px solid {{ it.ckBorder }};background:{{ it.ckBg }};display:grid;place-items:center;flex:none"><span style="width:7px;height:4px;border-left:2px solid oklch(0.2 0.02 78);border-bottom:2px solid oklch(0.2 0.02 78);transform:translateY(-1px) rotate(-45deg);opacity:{{ it.ckOp }}"></span></span>
+                <span style="width:8px;height:8px;border-radius:2px;background:{{ it.c }};flex:none"></span>
+                <span style="font-family:'Geist Mono',monospace;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0">{{ it.file }}</span>
+                <span style="font-size:11px;color:oklch(0.55 0.01 265);font-family:'Geist Mono',monospace;white-space:nowrap">{{ it.meta }}</span>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="position:sticky;top:0;border-radius:12px;background:oklch(0.195 0.007 265);border:1px solid oklch(0.27 0.008 265);padding:16px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <span style="font-size:15px;font-weight:600">Project package</span>
+        <button onClick="{{ toggleZip }}" style="display:flex;align-items:center;gap:8px;font-size:12px;color:oklch(0.8 0.01 265)">ZIP<span style="width:26px;height:15px;border-radius:8px;background:{{ zipTrack }};position:relative"><span style="position:absolute;top:2px;left:{{ zipKl }};width:11px;height:11px;border-radius:50%;background:white"></span></span></button>
+      </div>
+      <div style="padding:10px 12px;border-radius:8px;background:oklch(0.15 0.006 265);font-family:'Geist Mono',monospace;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ zipName }}</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <span style="font-size:11px;color:oklch(0.58 0.01 265)">Prepare for</span>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
+          <sc-for list="{{ dawBtns }}" as="d" hint-placeholder-count="4"><button onClick="{{ d.pick }}" style="height:30px;border-radius:7px;font-size:12px;font-weight:500;background:{{ d.bg }};color:{{ d.color }};border:1px solid {{ d.border }}">{{ d.label }}</button></sc-for>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px;padding:10px 12px;border-radius:8px;border:1px solid oklch(0.27 0.008 265)">
+        <sc-for list="{{ tree }}" as="r" hint-placeholder-count="6"><div style="display:flex;gap:8px;font-family:'Geist Mono',monospace;font-size:11.5px;padding-left:{{ r.pad }};color:{{ r.color }}"><span style="white-space:nowrap">{{ r.name }}</span><span style="margin-left:auto;color:oklch(0.55 0.01 265);white-space:nowrap">{{ r.meta }}</span></div></sc-for>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:oklch(0.58 0.01 265)"><span>Pad note map</span><span>{{ dawName }}</span></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">
+          <sc-for list="{{ noteMap }}" as="n"><div style="display:flex;align-items:center;gap:7px;font-size:11.5px;min-width:0"><span style="width:16px;height:16px;border-radius:4px;background:{{ n.c }};color:oklch(0.2 0.02 265);font-family:'Geist Mono',monospace;font-size:10px;font-weight:600;display:grid;place-items:center;flex:none">{{ n.k }}</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:oklch(0.8 0.01 265);flex:1;min-width:0">{{ n.name }}</span><span style="font-family:'Geist Mono',monospace;color:oklch(0.82 0.14 78)">{{ n.note }}</span></div></sc-for>
+        </div>
+        <span style="font-size:11px;color:oklch(0.55 0.01 265)">{{ drumMapTxt }}</span>
+      </div>
+      <div style="height:1px;background:oklch(0.27 0.008 265)"></div>
+      <div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:oklch(0.7 0.01 265)">{{ fileCount }}</span><span style="font-family:'Geist Mono',monospace">{{ totalSize }}</span></div>
+      <sc-if value="{{ expIdle }}" hint-placeholder-val="{{ true }}">
+        <button onClick="{{ runExport }}" style="height:42px;border-radius:9px;background:oklch(0.82 0.14 78);color:oklch(0.2 0.02 78);font-weight:600;font-size:14px">{{ exportLabel }}</button>
+      </sc-if>
+      <sc-if value="{{ expRunning }}">
+        <div style="display:flex;flex-direction:column;gap:7px">
+          <div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:oklch(0.8 0.01 265)">{{ expStage }}</span><span style="font-family:'Geist Mono',monospace;color:oklch(0.82 0.14 78)">{{ expPct }}</span></div>
+          <div style="height:6px;border-radius:3px;background:oklch(0.29 0.008 265);overflow:hidden"><div style="height:100%;width:{{ expPct }};background:oklch(0.82 0.14 78)"></div></div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ expDone }}">
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:oklch(0.78 0.15 150 / .12);font-size:12px"><span style="width:8px;height:8px;border-radius:50%;background:oklch(0.78 0.15 150);flex:none"></span><span>{{ doneTxt }}</span></div>
+          <button onClick="{{ runExport }}" style="height:34px;border-radius:8px;background:oklch(0.235 0.008 265);font-size:13px">Export again</button>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+</div>
+</sc-if>
+
+</div>
+
+<div style="height:28px;flex:none;display:flex;align-items:center;gap:18px;padding:0 14px;border-top:1px solid oklch(0.27 0.008 265);background:oklch(0.195 0.007 265);font-size:11px;color:oklch(0.58 0.01 265);white-space:nowrap;overflow:hidden">
+  <span style="display:flex;align-items:center;gap:6px;color:{{ modeColor }}"><span style="width:6px;height:6px;border-radius:50%;background:{{ modeColor }}"></span>{{ statusMode }}</span>
+  <sc-for list="{{ hints }}" as="h"><span style="display:flex;align-items:center;gap:6px"><span style="font-family:'Geist Mono',monospace;padding:1px 5px;border-radius:4px;background:oklch(0.235 0.008 265);color:oklch(0.78 0.01 265)">{{ h.k }}</span>{{ h.t }}</span></sc-for>
+  <span style="margin-left:auto">48 kHz · All changes saved</span>
+</div>
+
+<sc-if value="{{ hasToast }}"><div style="position:absolute;left:50%;bottom:44px;transform:translateX(-50%);padding:9px 14px;border-radius:9px;background:oklch(0.27 0.008 265);border:1px solid oklch(0.34 0.008 265);font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;gap:9px;align-items:center;pointer-events:none;white-space:nowrap"><span style="width:8px;height:8px;border-radius:50%;background:{{ toastColor }}"></span>{{ toastText }}</div></sc-if>
+<input type="file" accept=".mp3,.wav,audio/*" ref="{{ fileRef }}" onChange="{{ onFile }}" style="display:none">
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;waveStyle&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Chop tint&quot;,&quot;Spectral&quot;,&quot;Mono&quot;],&quot;default&quot;:&quot;Chop tint&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;keyHints&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;},&quot;embedded&quot;:{&quot;editor&quot;:null,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;startWs&quot;:{&quot;editor&quot;:null,&quot;default&quot;:null,&quot;tsType&quot;:&quot;'chop'|'sketch'|'export'&quot;},&quot;startPr&quot;:{&quot;editor&quot;:null,&quot;default&quot;:null,&quot;tsType&quot;:&quot;number&quot;},&quot;demoBassline&quot;:{&quot;editor&quot;:null,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;}}">
+const PK=['a','s','d','f','j','k','l',';'];
+const PL=['A','S','D','F','J','K','L',';'];
+const HUES=[28,62,98,150,195,245,292,345];
+const pc=(i,a)=>'oklch(0.74 0.14 '+HUES[i]+(a!=null?' / '+a:'')+')';
+const DK=['z','x','c','v','b','n','m'];
+const ACC='oklch(0.82 0.14 78)',REC='oklch(0.66 0.21 25)';
+const T={raised:'oklch(0.235 0.008 265)',line:'oklch(0.29 0.008 265)',text:'oklch(0.95 0.004 265)',muted:'oklch(0.7 0.01 265)',dim:'oklch(0.55 0.01 265)'};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmtT=s=>Math.floor(s/60)+':'+(s%60).toFixed(2).padStart(5,'0');
+const fmtS=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const fmtB=b=>b>1e6?(b/1e6).toFixed(1)+' MB':Math.max(1,Math.round(b/1e3))+' KB';
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+function rng(seed){let s=(seed*9301+49297)%2147483647||1;return()=>(s=s*16807%2147483647)/2147483647;}
+function makeWave(seed,dur,bpm){const n=Math.ceil(dur*10),r=rng(seed),a=new Array(n);let sm=0;const bi=600/bpm;
+ for(let i=0;i<n;i++){const t=i/n;const sec=0.4+0.6*Math.pow(0.5+0.5*Math.sin(t*Math.PI*5+seed),1.4);const ph=(i%bi)/bi;const hit=ph<0.2?0.38*(1-ph/0.2):0;sm=sm*0.55+r()*0.45;const edge=Math.min(1,t/0.015,(1-t)/0.015);a[i]=clamp((0.16+0.55*sm+hit)*sec*edge,0.03,1);}return a;}
+const TRACKS=[
+ {id:'t1',title:'Velvet Hours',artist:'The Marlowe Sisters',dur:222,bpm:88,key:'F♯m',seed:3},
+ {id:'t2',title:'Lagos After Dark',artist:'Ade & The Bright Stars',dur:255,bpm:112,key:'G',seed:11},
+ {id:'t3',title:'Sunday Organ',artist:'Field recording',dur:48,bpm:96,key:'Dm',seed:17},
+ {id:'t4',title:'Rhodes Sketch 03',artist:'Voice memo',dur:80,bpm:80,key:'E♭',seed:23}];
+const DEF={pitch:0,vol:0.8,lp:1,hp:0,attack:0.04,release:0.3,mode:'oneshot',reverse:false,sync:true};
+const INIT_PADS=[
+ {name:'Vocal "ooh"',track:'t1',start:26.4,end:29.1},
+ {name:'Horn stab',track:'t1',start:31.2,end:31.95},
+ {name:'Drum break',track:'t1',start:36.6,end:39.3},
+ {name:'Bass walk',track:'t1',start:43.05,end:45.8},
+ {name:'Strings swell',track:'t1',start:94.3,end:98.4,pitch:-2},
+ null,null,null].map(p=>p?{...DEF,...p}:null);
+const KNOBS=[
+ {id:'pitch',label:'Pitch',min:-12,max:12,fmt:v=>(v>0?'+':'')+Math.round(v)+' st'},
+ {id:'vol',label:'Volume',min:0,max:1,fmt:v=>v<0.01?'-∞ dB':(20*Math.log10(v/0.8)).toFixed(1)+' dB'},
+ {id:'hp',label:'High-pass',min:0,max:1,fmt:v=>v<0.01?'Off':hz(v)},
+ {id:'lp',label:'Low-pass',min:0,max:1,fmt:v=>v>0.99?'Off':hz(v)},
+ {id:'attack',label:'Attack',min:0,max:1,fmt:v=>Math.round(v*500)+' ms'},
+ {id:'release',label:'Release',min:0,max:1,fmt:v=>Math.round(v*2000)+' ms'}];
+function hz(v){const f=20*Math.pow(1000,v);return f>=1000?(f/1000).toFixed(1)+' kHz':Math.round(f)+' Hz';}
+const GROOVES=[
+ {id:'trap',name:'Trap',bpm:'130–150',p:['X......x..X.....','........X.......','x.x.x.x.xxx.x.xX','......o.......o.','X......x..X.....']},
+ {id:'afro',name:'Afrobeats',bpm:'100–115',p:['X.....x.X.....x.','...x..x....x..x.','x.xxx.xxx.xxx.xx','..o..o....o..o..','X.....x.........']},
+ {id:'jerk',name:'Jerk',bpm:'140–160',p:['X..x...xX..x....','....X.......X...','x.x.x.x.x.x.x.x.','..x...x...x...xx','X..x....X..x....']},
+ {id:'boom',name:'Boom Bap',bpm:'85–95',p:['X.......x.X.....','....X.......X...','x.x.x.x.x.x.x.x.','........o.....o.','X.........X.....']},
+ {id:'house',name:'House',bpm:'120–128',p:['X...X...X...X...','....X.......X...','..x...x...x...x.','x.xx.x.xx.x.x.xx','X......x........']}];
+const VEL={X:127,x:96,o:64};
+const parse=s=>s.split('').map(c=>VEL[c]||0);
+function variations(p){const A=p.map(parse);
+ const B=A.map((r,ci)=>r.map((v,i)=>ci===2&&i>=12?(v||72):v));
+ const C=A.map((r,ci)=>r.map((v,i)=>ci===0&&i%8!==0&&i!==10?0:(ci===3&&i%4===2?72:v)));
+ const D=A.map((r,ci)=>r.map((v,i)=>ci===1&&i>=12?[96,64,110,127][i-12]:v));
+ return {A,B,C,D};}
+const KITS=[
+ {id:'trap',name:'Trap Essentials',s:['Kick Punchy 03','Snare Crack','Hat Tick','Rim Shot','808 Long Glide']},
+ {id:'afro',name:'Lagos Bounce',s:['Kick Round','Rim Click','Shaker Hat','Conga Hi','808 Short']},
+ {id:'jerk',name:'Jerk Kit',s:['Kick Hard','Clap Stack','Hat Tight','Snap Perc','808 Slide']},
+ {id:'boom',name:'Dusty 90s',s:['Kick SP Dust','Snare Crate','Hat Swung','Tamb Vinyl','Sub Sine']},
+ {id:'house',name:'Warehouse',s:['Kick 909ish','Clap Room','Hat Open 2','Perc Wood','Bass Pluck']}];
+const CH=['Kick','Snare','Hi-hat','Perc','808'];
+const EXTRA=[['Clap','Clap Tight'],['Open hat','Open Hat 4']];
+const QS={'Off':null,'1/8':2,'1/16':1,'1/32':0.5};
+let NID=100;
+const N=(lane,start,len,vel)=>({id:NID++,lane,start,len,vel});
+const INIT_NOTES=[N(0,0,8,104),N(0,32,8,96),N(1,12,1,118),N(1,14,1,90),N(1,44,1,118),N(1,46,1,90),N(3,0,6,100),N(3,16,6,92),N(3,32,6,100),N(3,48,6,92),N(4,56,8,80),N(2,24,4,110)];
+const DAWS=[['Ableton Live',-2],['FL Studio',0],['Logic Pro',-2],['Other DAW',-1]];
+const NN=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const ROOT=60;
+const nm=n=>NN[((n%12)+12)%12]+Math.floor(n/12);
+const fill=x=>({A:Array(16).fill(x),B:Array(16).fill(x),C:Array(16).fill(x),D:Array(16).fill(x)});
+function patFor(vv,i){return {steps:{A:vv.A[i],B:vv.B[i],C:vv.C[i],D:vv.D[i]},notes:fill(ROOT),lens:fill(i===4?2:1)};}
+function mkCh(name,sample,vv,i){return {name,sample,custom:false,vol:0.8,mute:false,root:ROOT,...patFor(vv,i)};}
+
+class Component extends DCLogic {
+  waves={}; drag=null; perf=null; pending={};
+  waveRef=React.createRef(); ovRef=React.createRef(); rollRef=React.createRef(); velRef=React.createRef(); fileRef=React.createRef(); prRef=React.createRef();
+  state=(()=>{const v=variations(GROOVES[0].p);return {
+    ws:'chop',playing:false,pos:33.6,beat:0,trackId:'t1',tracks:TRACKS.slice(),mode:'capture',
+    pads:INIT_PADS,sel:1,win:24,bpm:92,flash:{},dflash:{},loop:true,metro:false,
+    groove:'trap',kit:'trap',variation:'A',swing:18,quant:'1/16',velMode:false,
+    channels:CH.map((n,i)=>mkCh(n,KITS[0].s[i],v,i)),pr:null,prOct:48,prSel:null,prVel:false,prLen:2,
+    rec:{phase:'off',start:0},perfBars:4,notes:INIT_NOTES,selNote:null,
+    upload:null,dragOver:false,toast:null,
+    exp:{chops:true,drums:true,midiDrums:true,midiPerf:true,preview:true},expOff:{},zip:true,bitDepth:'24-bit',previewFmt:'WAV',daw:'Ableton Live',expState:'idle',expProg:0};})();
+
+  componentDidMount(){
+    this.raf=requestAnimationFrame(this.tick);
+    const P=this.props;
+    if(P.startWs)this.setState({ws:P.startWs});
+    if(P.startPr!=null){const ci=+P.startPr;this.setState({ws:'sketch',pr:ci,prOct:48});
+      if(P.demoBassline)this.editPat(ci,p=>{p.v.fill(0);[[0,127,60,3],[3,90,60,1],[7,100,63,2],[10,127,58,3],[14,96,55,2]].forEach(([i,v,n,l])=>{p.v[i]=v;p.n[i]=n;p.l[i]=l;});});
+      this.setState({prSel:7});}
+    if(P.embedded)return;
+    window.addEventListener('keydown',this.onKey);window.addEventListener('keyup',this.onKeyUp);
+    window.addEventListener('pointermove',this.onMove);window.addEventListener('pointerup',this.onUp);
+  }
+  componentWillUnmount(){cancelAnimationFrame(this.raf);window.removeEventListener('keydown',this.onKey);window.removeEventListener('keyup',this.onKeyUp);window.removeEventListener('pointermove',this.onMove);window.removeEventListener('pointerup',this.onUp);clearInterval(this.expT);clearInterval(this.upT);}
+
+  trackById(id){return this.state.tracks.find(t=>t.id===id)||this.state.tracks[0];}
+  track(){return this.trackById(this.state.trackId);}
+  wave(t){return this.waves[t.id]||(this.waves[t.id]=makeWave(t.seed,t.dur,t.bpm));}
+  qs(){return QS[this.state.quant];}
+  view(){const s=this.state,tr=this.track(),win=Math.min(s.win,tr.dur);return {win,vs:clamp(Math.floor(s.pos/win)*win,0,Math.max(0,tr.dur-win))};}
+  showToast(text,color){clearTimeout(this.toastT);this.setState({toast:{text,color:color||ACC}});this.toastT=setTimeout(()=>this.setState({toast:null}),1900);}
+  flashPad(i){this.setState(s=>({flash:{...s.flash,[i]:performance.now()}}));setTimeout(()=>this.forceUpdate(),170);}
+  updPad(i,o){this.setState(s=>{const pads=s.pads.slice();pads[i]={...pads[i],...o};return {pads};});}
+  setWs(ws){this.perf=null;this.setState({ws});}
+
+  tick=ts=>{
+    const dt=this.last?Math.min(0.1,(ts-this.last)/1000):0;this.last=ts;const s=this.state;
+    if(s.playing){const upd={};
+      if(s.ws==='chop'){const tr=this.track();let p=s.pos+dt;
+        if(this.perf&&p>=this.perf.end){if(this.perf.mode==='loop')p=this.perf.start;else{p=this.perf.end;upd.playing=false;this.perf=null;}}
+        if(p>=tr.dur){p=tr.dur;upd.playing=false;}upd.pos=p;
+      }else{const b0=s.beat,b=b0+dt*s.bpm/15;upd.beat=b;const now=performance.now();const fl={...s.flash},df={...s.dflash};let ch=false;
+        if(Math.floor(b)!==Math.floor(b0)){const st=Math.floor(b)%16;s.channels.forEach((c,ci)=>{if(!c.mute&&c.steps[s.variation][st]>0){df[ci]=now;ch=true;}});}
+        const total=s.perfBars*16;let rec=s.rec;
+        if(rec.phase==='count'&&b>=rec.start){upd.rec=rec={...rec,phase:'rec'};}
+        else if(rec.phase==='rec'&&b>=rec.start+total){upd.rec=rec={phase:'off',start:0};setTimeout(()=>this.showToast('Recorded '+s.perfBars+' bars · '+this.state.notes.length+' notes',REC));}
+        if(rec.phase!=='count'){const off=rec.phase==='rec'?rec.start:0;const p0=b0-off,p1=b-off;
+          s.notes.forEach(n=>{if(n.start<total&&Math.floor((p1-n.start)/total)>Math.floor((p0-n.start)/total)){fl[n.lane]=now;ch=true;}});}
+        if(ch){upd.flash=fl;upd.dflash=df;}
+      }
+      this.setState(upd);}
+    this.raf=requestAnimationFrame(this.tick);
+  };
+
+  togglePlay=()=>{const s=this.state;if(!s.playing&&s.ws==='chop'&&s.pos>=this.track().dur-0.05)this.setState({pos:0});this.perf=null;this.setState({playing:!s.playing});};
+  toStart=()=>{this.perf=null;this.setState(s=>s.ws==='chop'?{pos:0}:{beat:0,rec:{phase:'off',start:0}});};
+
+  onKey=e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||e.metaKey||e.ctrlKey)return;if(e.repeat){if(e.key===' ')e.preventDefault();return;}
+    const k=e.key.toLowerCase(),s=this.state;
+    if(k===' '){e.preventDefault();this.togglePlay();return;}
+    if(k==='1'||k==='2'||k==='3'){this.setWs(['chop','sketch','export'][+k-1]);return;}
+    if(k==='m'&&s.ws==='chop'){this.setState({mode:s.mode==='capture'?'perform':'capture'});return;}
+    if(k==='r'){this.recTop();return;}
+    const pi=PK.indexOf(k);if(pi>=0){e.preventDefault();this.padDown(pi,false);return;}
+    const di=DK.indexOf(k);if(di>=0&&di<s.channels.length){this.drumHit(di);return;}
+    if(k==='escape'&&s.pr!=null){this.setState({pr:null,prSel:null});return;}
+    if(s.ws==='sketch'&&s.pr!=null&&s.prSel!=null){const i=s.prSel;
+      if(k==='backspace'||k==='delete'){e.preventDefault();this.editPat(s.pr,p=>{p.v[i]=0;});this.setState({prSel:null});return;}
+      if(k==='arrowup'||k==='arrowdown'){e.preventDefault();const d=(k==='arrowup'?1:-1)*(e.shiftKey?12:1);this.editPat(s.pr,p=>{p.n[i]=clamp(p.n[i]+d,0,127);});this.drumHit(s.pr);return;}
+      if(k==='arrowleft'||k==='arrowright'){e.preventDefault();const ns=clamp(i+(k==='arrowleft'?-1:1),0,15);if(ns!==i){this.editPat(s.pr,p=>{p.v[ns]=p.v[i];p.n[ns]=p.n[i];p.l[ns]=Math.min(p.l[i],16-ns);p.v[i]=0;});this.setState({prSel:ns});}return;}
+    }
+    if(s.ws==='sketch'&&s.selNote!=null){
+      if(k==='backspace'||k==='delete'){e.preventDefault();this.delNote();}
+      if(k==='arrowleft'||k==='arrowright'){e.preventDefault();const q=this.qs()||1;this.updNote(s.selNote,n=>({start:clamp(n.start+(k==='arrowleft'?-q:q),0,s.perfBars*16-n.len)}));}
+    }};
+  onKeyUp=e=>{const pi=PK.indexOf(e.key.toLowerCase());if(pi>=0)this.padUp(pi);};
+
+  padDown(i,click){const s=this.state,pad=s.pads[i];this.flashPad(i);
+    if(s.ws==='chop'&&s.mode==='capture'&&(!click||!pad)){const tr=this.track();const len=Math.min(4*60/tr.bpm,tr.dur-s.pos);if(len<0.05)return;
+      const pads=s.pads.slice();pads[i]={...DEF,...(pad||{}),name:pad?pad.name:'Chop '+PL[i],track:tr.id,start:s.pos,end:s.pos+len};
+      this.setState({pads,sel:i});this.showToast('Cue '+PL[i]+' captured at '+fmtT(s.pos),pc(i));return;}
+    if(!pad){this.setState({sel:i});if(s.ws!=='chop'||click)this.showToast('Pad '+PL[i]+' is empty. Capture a chop in the Chop workspace.',T.dim);return;}
+    if(s.ws==='chop'){this.perf={start:pad.start,end:pad.end,mode:pad.mode,idx:i};this.setState({sel:i,trackId:pad.track,pos:pad.start,playing:true});return;}
+    if(s.rec.phase==='rec'){const total=s.perfBars*16,q=this.qs();let t=s.beat-s.rec.start;if(q)t=Math.round(t/q)*q;t=((t%total)+total)%total;
+      const n={id:NID++,lane:i,start:t,len:q||1,vel:96+Math.round(Math.random()*24)};this.pending[i]={id:n.id,b:s.beat};this.setState(st=>({notes:[...st.notes,n]}));}
+  }
+  padUp(i){const s=this.state;
+    if(this.perf&&this.perf.idx===i&&this.perf.mode==='gate'){this.perf=null;this.setState({playing:false});}
+    const p=this.pending[i];if(p){delete this.pending[i];const q=this.qs();let len=Math.max(q||0.5,s.beat-p.b);if(q)len=Math.max(q,Math.round(len/q)*q);this.updNote(p.id,()=>({len}));}}
+  drumHit(ci){this.setState(s=>({dflash:{...s.dflash,[ci]:performance.now()}}));setTimeout(()=>this.forceUpdate(),170);}
+  selectPad(i){const s=this.state,p=s.pads[i];if(!p){this.setState({sel:i});return;}this.perf=null;this.setState({sel:i,trackId:p.track,pos:p.track===s.trackId&&s.playing?s.pos:p.start});}
+  recTop=()=>{if(this.state.ws!=='sketch')this.setWs('sketch');this.toggleRec();};
+  toggleRec=()=>{const s=this.state;if(s.rec.phase!=='off'){this.setState({rec:{phase:'off',start:0}});return;}
+    if(!s.playing){this.setState({playing:true,beat:0,rec:{phase:'count',start:16}});}
+    else this.setState({rec:{phase:'count',start:(Math.floor(s.beat/16)+1)*16}});};
+  updNote(id,f){this.setState(s=>({notes:s.notes.map(n=>n.id===id?{...n,...f(n)}:n)}));}
+  delNote=()=>{this.setState(s=>({notes:s.notes.filter(n=>n.id!==s.selNote),selNote:null}));};
+
+  onMove=e=>{const d=this.drag;if(!d)return;const s=this.state;
+    if(d.type==='knob'){const k=KNOBS.find(x=>x.id===d.id);let v=clamp(d.v0+(d.y0-e.clientY)/160*(k.max-k.min),k.min,k.max);if(k.id==='pitch')v=Math.round(v);this.updPad(s.sel,{[k.id]:v});}
+    else if(d.type==='handle'){const r=this.waveRef.current.getBoundingClientRect();const t=d.vs+(e.clientX-r.left)/r.width*d.win;const p=s.pads[d.i];
+      if(d.edge==='start')this.updPad(d.i,{start:clamp(t,0,p.end-0.05)});else this.updPad(d.i,{end:clamp(t,p.start+0.05,this.track().dur)});}
+    else if(d.type==='seek'){const r=this.waveRef.current.getBoundingClientRect();this.setState({pos:clamp(d.vs+(e.clientX-r.left)/r.width*d.win,0,this.track().dur)});}
+    else if(d.type==='ov'){const r=this.ovRef.current.getBoundingClientRect();this.setState({pos:clamp((e.clientX-r.left)/r.width,0,1)*this.track().dur});}
+    else if(d.type==='note'){const q=this.qs();let st=d.s0+(e.clientX-d.x0)/d.w*d.total;st=q?Math.round(st/q)*q:st;const lane=clamp(d.l0+Math.round((e.clientY-d.y0)/(d.h/8)),0,7);this.updNote(d.id,n=>({start:clamp(st,0,d.total-n.len),lane}));}
+    else if(d.type==='vel'){const r=this.velRef.current.getBoundingClientRect();this.updNote(d.id,()=>({vel:clamp(Math.round((1-(e.clientY-r.top)/r.height)*127),1,127)}));}
+    else if(d.type==='prmove'){const cw=d.w/16;const ns=clamp(d.s0+Math.round((e.clientX-d.x0)/cw),0,15),nn=clamp(d.n0-Math.round((e.clientY-d.y0)/13),0,127);
+      if(ns!==d.cur||nn!==d.curN){const cur=d.cur;this.editPat(d.ci,p=>{const vel=p.v[cur]||100,len=p.l[cur]||1;p.v[cur]=0;p.v[ns]=vel;p.n[ns]=nn;p.l[ns]=Math.min(len,16-ns);});d.cur=ns;d.curN=nn;this.setState({prSel:ns});if(nn!==d.lastN){d.lastN=nn;this.drumHit(d.ci);}}}
+    else if(d.type==='prsize'){const cw=d.w/16;const len=clamp(Math.round((e.clientX-d.left)/cw)-d.step,1,16-d.step);this.editPat(d.ci,p=>{p.l[d.step]=len;});}
+    else if(d.type==='prvel'){const r=d.r;const vel=clamp(Math.round((1-(e.clientY-r.top)/r.height)*127),1,127);this.editPat(d.ci,p=>{if(p.v[d.step])p.v[d.step]=vel;});}
+    else if(d.type==='cvol'){const v=clamp((e.clientX-d.r.left)/d.r.width,0,1);this.setState(st=>({channels:st.channels.map((c,i)=>i===d.ci?{...c,vol:v}:c)}));}
+  };
+  onUp=()=>{this.drag=null;};
+
+  startUpload(name){clearInterval(this.upT);this.setState({upload:{name,p:0}});
+    this.upT=setInterval(()=>{const u=this.state.upload;if(!u)return clearInterval(this.upT);const p=u.p+4+Math.random()*7;
+      if(p>=100){clearInterval(this.upT);const seed=Math.floor(Math.random()*90)+30,r=rng(seed);const t={id:'u'+Date.now(),title:name.replace(/\.[^.]+$/,''),artist:'Uploaded just now',dur:Math.round(70+r()*150),bpm:Math.round(78+r()*60),key:['Am','C','E♭m','G♯m','D'][seed%5],seed};
+        this.perf=null;this.setState(s=>({upload:null,tracks:[t,...s.tracks],trackId:t.id,pos:0,playing:false}));this.showToast('Loaded '+t.title+' · '+t.bpm+' BPM, '+t.key+' detected');}
+      else this.setState({upload:{name,p}});},90);}
+
+  runExport=()=>{if(this.state.expState==='running')return;this.setState({expState:'running',expProg:0});clearInterval(this.expT);
+    this.expT=setInterval(()=>{const p=Math.min(100,this.state.expProg+2.5+Math.random()*4);if(p>=100){clearInterval(this.expT);this.setState({expProg:100,expState:'done'});}else this.setState({expProg:p});},80);};
+
+  renderVals(){
+    const s=this.state,tr=this.track(),W=this.wave(tr),ws=s.ws,now=performance.now();
+    const fl=i=>s.flash[i]&&now-s.flash[i]<150, dfl=i=>s.dflash[i]&&now-s.dflash[i]<130;
+    const waveStyle=this.props.waveStyle??'Chop tint';
+    const seg=(cur,val)=>({bg:cur===val?T.raised:'transparent',color:cur===val?T.text:T.muted});
+    const filled=s.pads.filter(Boolean).length;
+    const total=s.perfBars*16,q=this.qs();
+    const v={};
+
+    v.tabs=[['chop','Chop'],['sketch','Sketch'],['export','Export']].map(([id,l],i)=>({num:'0'+(i+1),label:l,go:()=>this.setWs(id),bg:ws===id?T.raised:'transparent',color:ws===id?T.text:T.muted,numColor:ws===id?ACC:T.dim}));
+    v.saveText=tr.title+' · '+filled+' chops';
+    v.playing=s.playing;v.notPlaying=!s.playing;v.playBg=s.playing?ACC:T.raised;
+    v.togglePlay=this.togglePlay;v.toStart=this.toStart;v.recTop=this.recTop;
+    v.recTopBg=s.rec.phase==='rec'?REC:s.rec.phase==='count'?'oklch(0.38 0.12 25)':T.raised;v.recTopDot=s.rec.phase==='rec'?T.text:REC;
+    v.loopColor=s.loop?ACC:T.dim;v.toggleLoop=()=>this.setState({loop:!s.loop});
+    v.metroColor=s.metro?ACC:T.muted;v.toggleMetro=()=>this.setState({metro:!s.metro});
+    if(ws==='chop'){v.timeMain=fmtT(s.pos);v.timeSub='/ '+fmtS(tr.dur);}
+    else{const b=Math.max(0,s.beat);v.timeMain=(Math.floor(b/16)%s.perfBars+1)+'.'+(Math.floor(b/4)%4+1)+'.'+(Math.floor(b)%4+1);v.timeSub='bar of '+s.perfBars;}
+    v.bpm=s.bpm;v.bpmDown=()=>this.setState({bpm:Math.max(60,s.bpm-1)});v.bpmUp=()=>this.setState({bpm:Math.min(180,s.bpm+1)});
+    v.goExport=()=>this.setWs('export');
+    v.isChop=ws==='chop';v.isSketch=ws==='sketch';v.isExport=ws==='export';
+
+    // library
+    v.trackCount=s.tracks.length+' files';v.pickFile=()=>{this.fileMode=null;this.fileRef.current&&this.fileRef.current.click();};
+    v.onFile=e=>{const f=e.target.files&&e.target.files[0];if(f){if(this.fileMode!=null){const ci=this.fileMode;this.setState(st=>({channels:st.channels.map((c,i)=>i===ci?{...c,sample:f.name,custom:true}:c)}));this.showToast(f.name+' loaded on '+s.channels[ci].name);}else this.startUpload(f.name);}e.target.value='';this.fileMode=null;};
+    v.dzOver=e=>{e.preventDefault();if(!s.dragOver)this.setState({dragOver:true});};v.dzLeave=()=>this.setState({dragOver:false});
+    v.dzDrop=e=>{e.preventDefault();const f=e.dataTransfer.files&&e.dataTransfer.files[0];this.setState({dragOver:false});this.startUpload(f?f.name:'dropped_audio.wav');};
+    v.dropBorder=s.dragOver?ACC:'oklch(0.36 0.01 265)';v.dropBg=s.dragOver?'oklch(0.82 0.14 78 / .08)':'oklch(0.175 0.006 265)';
+    v.uploading=!!s.upload;
+    if(s.upload){v.upName=s.upload.name;v.upPct=Math.round(s.upload.p)+'%';v.upStage=s.upload.p<35?'Decoding audio':s.upload.p<70?'Drawing waveform':'Detecting BPM and key';}
+    v.trackRows=s.tracks.map(t=>({title:t.title,artist:t.artist,dur:fmtS(t.dur),meta:t.bpm+' · '+t.key,bg:t.id===s.trackId?T.raised:'transparent',color:t.id===s.trackId?T.text:'oklch(0.85 0.008 265)',load:()=>{this.perf=null;this.setState({trackId:t.id,pos:0,playing:false});},chops:s.pads.map((p,i)=>p&&p.track===t.id?{color:pc(i)}:null).filter(Boolean)}));
+    v.padsFilled=filled+' / 8';
+
+    // header
+    v.trTitle=tr.title;v.trArtist=tr.artist;v.trBpm=tr.bpm+' BPM';v.trKey=tr.key;v.trDur=fmtS(tr.dur);v.syncTxt='Chops sync to '+s.bpm;
+    v.modeHint=s.mode==='capture'?'Play the track and press A S D F J K L ; to drop a cue on that pad.':'Press a pad key to play its chop from the cue point.';
+    v.setCapture=()=>this.setState({mode:'capture'});v.setPerform=()=>this.setState({mode:'perform'});
+    v.capBg=s.mode==='capture'?T.raised:'transparent';v.capColor=s.mode==='capture'?T.text:T.muted;
+    v.perfBg=s.mode==='perform'?T.raised:'transparent';v.perfColor=s.mode==='perform'?T.text:T.muted;
+
+    // waveform
+    const {win,vs}=this.view();
+    const here=s.pads.map((p,i)=>p&&p.track===tr.id?{p,i}:null).filter(Boolean);
+    const regAt=t=>{for(const c of here)if(t>=c.p.start&&t<=c.p.end)return c.i;return -1;};
+    const colorFor=(t,a,played,dimA)=>{const r=regAt(t);
+      if(waveStyle==='Spectral'){const h=20+(1-a)*260;return 'oklch('+(played?0.78:0.55)+' '+(played?0.16:0.09)+' '+h.toFixed(0)+')';}
+      if(r>=0&&waveStyle!=='Mono')return pc(r,played?1:dimA);return played?'oklch(0.86 0.02 265)':'oklch(0.47 0.015 265)';};
+    const NB=240;v.bars=[];for(let j=0;j<NB;j++){const t=vs+(j+.5)/NB*win;const a=W[Math.min(W.length-1,Math.floor(t*10))]||0;v.bars.push({h:(a*100).toFixed(1)+'%',c:colorFor(t,a,t<s.pos,0.55)});}
+    v.ph=((s.pos-vs)/win*100)+'%';
+    v.ticks=[];for(let k=0;k<8;k++)v.ticks.push({l:(k/8*100)+'%',label:fmtS(vs+k*win/8)});
+    v.regions=here.filter(c=>c.p.end>vs&&c.p.start<vs+win).map(({p,i})=>{const sel=s.sel===i;return {l:((p.start-vs)/win*100)+'%',w:((p.end-p.start)/win*100)+'%',bg:pc(i,sel?0.16:0.06),c:pc(i),label:PL[i],name:p.name,selected:sel,
+      select:e=>{e.stopPropagation();this.selectPad(i);},
+      dragStart:e=>{e.stopPropagation();this.drag={type:'handle',i,edge:'start',vs,win};},
+      dragEnd:e=>{e.stopPropagation();this.drag={type:'handle',i,edge:'end',vs,win};}};});
+    v.waveDown=e=>{const r=this.waveRef.current.getBoundingClientRect();this.perf=null;this.drag={type:'seek',vs,win};this.setState({pos:clamp(vs+(e.clientX-r.left)/r.width*win,0,tr.dur)});};
+    v.zooms=[12,24,48].map(z=>({label:z+'s',set:()=>this.setState({win:z}),...seg(s.win,z)}));
+    v.waveRef=this.waveRef;v.ovRef=this.ovRef;
+    v.ovBars=[];const NO=200;for(let j=0;j<NO;j++){const t=(j+.5)/NO*tr.dur;let a=0;const i0=Math.floor(j/NO*W.length),i1=Math.floor((j+1)/NO*W.length);for(let i=i0;i<i1;i+=2)a=Math.max(a,W[i]);v.ovBars.push({h:(a*100).toFixed(0)+'%',c:colorFor(t,a,t<s.pos,0.75)});}
+    v.ovWinL=(vs/tr.dur*100)+'%';v.ovWinW=(win/tr.dur*100)+'%';v.phOv=(s.pos/tr.dur*100)+'%';
+    v.ovFlags=here.map(({p,i})=>({l:(p.start/tr.dur*100)+'%',c:pc(i)}));
+    v.ovDown=e=>{const r=this.ovRef.current.getBoundingClientRect();this.perf=null;this.drag={type:'ov'};this.setState({pos:clamp((e.clientX-r.left)/r.width,0,1)*tr.dur});};
+
+    // editor
+    const sp=s.pads[s.sel];v.selFilled=!!sp;v.selEmpty=!sp;v.selLabel=PL[s.sel];v.selColor=pc(s.sel);
+    v.emptyMsg='Pad '+PL[s.sel]+' is empty. In Capture mode, play the track and press '+PL[s.sel]+' to fill it.';
+    if(sp){const src=this.trackById(sp.track);const len=sp.end-sp.start;
+      v.selName=sp.name;v.renameSel=e=>this.updPad(s.sel,{name:e.target.value});
+      v.selSrc='From '+src.title+' · '+src.bpm+' BPM';
+      const nud=(f,d)=>()=>{const p=s.pads[s.sel];this.updPad(s.sel,f==='start'?{start:clamp(p.start+d,0,p.end-0.05)}:{end:clamp(p.end+d,p.start+0.05,src.dur)});};
+      v.selFields=[{label:'Start',val:fmtT(sp.start),op:1,dec:nud('start',-0.01),inc:nud('start',0.01)},{label:'End',val:fmtT(sp.end),op:1,dec:nud('end',-0.01),inc:nud('end',0.01)},{label:'Length',val:len.toFixed(2)+' s · '+(len*src.bpm/60).toFixed(1)+' beats',op:0,dec:null,inc:null}];
+      v.knobs=KNOBS.map(k=>{const val=sp[k.id],n=(val-k.min)/(k.max-k.min);return {label:k.label,val:k.fmt(val),dash:(94.25*n).toFixed(2)+' 200',rot:'rotate('+(-135+270*n).toFixed(1)+'deg)',color:pc(s.sel),down:e=>{this.drag={type:'knob',id:k.id,y0:e.clientY,v0:val};},reset:()=>this.updPad(s.sel,{[k.id]:DEF[k.id]})};});
+      v.modeBtns=[['oneshot','One-shot'],['gate','Gate'],['loop','Loop']].map(([id,l])=>({label:l,pick:()=>this.updPad(s.sel,{mode:id}),...seg(sp.mode,id)}));
+      v.toggles=[['reverse','Reverse'],['sync','Sync to '+s.bpm+' BPM']].map(([id,l])=>({label:l,track:sp[id]?ACC:T.line,kl:sp[id]?'13px':'2px',toggle:()=>this.updPad(s.sel,{[id]:!sp[id]})}));
+      v.clearSel=()=>{const pads=s.pads.slice();pads[s.sel]=null;this.setState({pads});this.showToast('Pad '+PL[s.sel]+' cleared',T.dim);};
+    }
+
+    // pads
+    v.padTiles=s.pads.map((p,i)=>{const f=fl(i),sel=s.sel===i;
+      const down=e=>{e.preventDefault();this.padDown(i,true);if(ws==='chop')this.setState({sel:i});};const up=()=>this.padUp(i);
+      if(!p)return {label:PL[i],name:'Empty',dur:'',hint:ws==='chop'&&s.mode==='capture'?'Press '+PL[i]+' while playing':'',mini:[],bg:'oklch(0.185 0.006 265)',border:'1px dashed oklch(0.34 0.008 265)',outline:sel&&ws==='chop'?'2px solid '+T.muted:'2px solid transparent',tf:f?'scale(0.97)':'none',filter:'none',ink:T.dim,capBg:T.raised,capInk:T.muted,shadow:'none',down,up};
+      const Wp=this.wave(this.trackById(p.track));const mini=[];for(let k=0;k<26;k++){const t=p.start+(k+.5)/26*(p.end-p.start);mini.push({h:Math.max(8,(Wp[Math.floor(t*10)]||0)*100).toFixed(0)+'%',c:'oklch(0.22 0.04 '+HUES[i]+' / 0.5)'});}
+      return {label:PL[i],name:p.name,dur:(p.end-p.start).toFixed(2)+'s',hint:'',mini,bg:pc(i),border:'1px solid transparent',outline:sel&&ws==='chop'?'2px solid '+T.text:'2px solid transparent',tf:f?'scale(0.965)':'none',filter:f?'brightness(1.3)':'none',ink:'oklch(0.2 0.03 '+HUES[i]+')',capBg:'oklch(0.2 0.03 '+HUES[i]+' / 0.2)',capInk:'oklch(0.18 0.03 '+HUES[i]+')',shadow:'inset 0 1px 0 oklch(1 0 0 / .35), 0 2px 0 oklch(0.45 0.1 '+HUES[i]+')',down,up};});
+
+    // sketch: left
+    v.grooveRows=GROOVES.map(g=>{const k=parse(g.p[0]),sn=parse(g.p[1]);return {name:g.name,bpm:g.bpm,bg:s.groove===g.id?T.raised:'transparent',color:s.groove===g.id?T.text:'oklch(0.85 0.008 265)',
+      dots:k.map((x,i)=>({c:x?ACC:sn[i]?'oklch(0.8 0.01 265)':'oklch(0.3 0.008 265)'})),
+      pick:()=>{const vv=variations(g.p);this.setState(st=>({groove:g.id,channels:st.channels.map((c,i)=>i<5?{...c,...patFor(vv,i)}:c)}));this.showToast(g.name+' groove loaded. Your kit is unchanged.');}};});
+    v.kitRows=KITS.map(k=>({name:k.name,sub:k.s[0],bg:s.kit===k.id?T.raised:'transparent',color:s.kit===k.id?T.text:'oklch(0.85 0.008 265)',
+      pick:()=>{this.setState(st=>({kit:k.id,channels:st.channels.map((c,i)=>i<5&&!c.custom?{...c,sample:k.s[i]}:c)}));this.showToast(k.name+' kit loaded. Your groove is unchanged.');}}));
+    v.swing=s.swing;v.swingTxt=s.swing+'%';v.setSwing=e=>this.setState({swing:+e.target.value});
+    v.quantBtns=Object.keys(QS).map(l=>({label:l,pick:()=>this.setState({quant:l}),...seg(s.quant,l)}));
+
+    // rack
+    const G=GROOVES.find(g=>g.id===s.groove),K=KITS.find(k=>k.id===s.kit);
+    v.rackSub=G.name+' groove · '+K.name+' kit';
+    v.varBtns=['A','B','C','D'].map(l=>({label:l,pick:()=>this.setState({variation:l}),bg:s.variation===l?ACC:'transparent',color:s.variation===l?'oklch(0.2 0.02 78)':T.muted}));
+    v.viewBtns=[['steps','Steps'],['vel','Velocity']].map(([id,l])=>({label:l,pick:()=>this.setState({velMode:id==='vel'}),...seg(s.velMode?'vel':'steps',id)}));
+    const cur=(s.playing||s.beat>0)&&ws==='sketch'?Math.floor(s.beat)%16:-1;
+    v.stepNums=Array.from({length:16},(_,i)=>({t:i%4===0?String(i/4+1):'·',c:i===cur?ACC:T.dim}));
+    const cov=s.channels.map(c=>{const sv=c.steps[s.variation],l=c.lens[s.variation],a=Array(16).fill(false);sv.forEach((x,i)=>{if(x)for(let k=1;k<l[i]&&i+k<16;k++)a[i+k]=true;});return a;});
+    v.chRows=s.channels.map((c,ci)=>({key:DK[ci].toUpperCase(),name:c.name,sample:c.sample,sampleColor:c.custom?ACC:T.dim,op:c.mute?0.4:1,
+      led:c.mute?'oklch(0.32 0.008 265)':'oklch(0.78 0.17 145)',ledGlow:c.mute?'none':'0 0 6px oklch(0.78 0.17 145 / .6)',nameBg:dfl(ci)?'oklch(0.36 0.012 265)':T.raised,volW:(c.vol*100)+'%',
+      mute:()=>this.setState(st=>({channels:st.channels.map((x,i)=>i===ci?{...x,mute:!x.mute}:x)})),
+      hit:()=>this.drumHit(ci),replace:()=>{this.fileMode=ci;this.fileRef.current&&this.fileRef.current.click();},
+      volDown:e=>{const r=e.currentTarget.getBoundingClientRect();this.drag={type:'cvol',ci,r};this.onMove(e);},
+      prOpen:s.pr===ci,togglePr:()=>this.togglePr(ci),prBg:s.pr===ci?ACC:T.raised,prInk:s.pr===ci?'oklch(0.2 0.02 78)':'oklch(0.8 0.01 265)',
+      steps:c.steps[s.variation].map((val,i)=>{const off=Math.floor(i/4)%2?'oklch(0.255 0.008 265)':'oklch(0.225 0.008 265)';const on=val>0,isCur=i===cur;const nt=c.notes[s.variation][i];const lbl=on&&nt!==c.root?nm(nt):'';const tail=cov[ci][i]?'3px':'0px';
+        if(s.velMode)return {lbl:'',tail,bg:isCur?'oklch(0.3 0.01 265)':off,vh:on?(val/127*100)+'%':'0%',sh:'none',
+          click:e=>{const r=e.currentTarget.getBoundingClientRect();const nv=clamp(Math.round((1-(e.clientY-r.top)/r.height)*127),8,127);this.setStep(ci,i,nv);}};
+        return {lbl,tail,bg:on?'oklch(0.82 0.14 78 / '+(0.35+0.65*val/127).toFixed(2)+')':(isCur?'oklch(0.34 0.01 265)':off),vh:'0%',
+          sh:on&&isCur?'inset 0 0 0 2px oklch(0.97 0.004 265)':(on?'inset 0 1px 0 oklch(1 0 0 / .3)':'none'),
+          click:e=>{e.preventDefault();this.setStep(ci,i,on?0:100);}};})}));
+    v.addOp=s.channels.length<7?1:0.4;
+    v.addChannel=()=>{if(s.channels.length>=7)return;const ex=EXTRA[s.channels.length-5];const z=Array(16).fill(0);this.setState(st=>({channels:[...st.channels,{name:ex[0],sample:ex[1],custom:false,vol:0.8,mute:false,steps:{A:z.slice(),B:z.slice(),C:z.slice(),D:z.slice()},notes:fill(ROOT),lens:fill(1),root:ROOT}]}));this.showToast(ex[0]+' added on key '+DK[s.channels.length].toUpperCase());};
+    v.drumKeys=s.channels.map((c,ci)=>({key:DK[ci].toUpperCase(),name:c.name,bg:dfl(ci)?'oklch(0.3 0.01 265)':'transparent',hit:()=>this.drumHit(ci)}));
+
+    v.perfOpen=s.pr==null;v.perfFlex=s.pr==null?'1':'none';v.perfMinH=s.pr==null?'300px':'0px';
+    v.perfSub=s.pr==null?'Chops played over the drum loop':'Collapsed while the piano roll is open. Esc returns to the rack.';
+    v.prRef=this.prRef;
+    if(s.pr!=null&&s.channels[s.pr]){const ci=s.pr,c=s.channels[ci],V=s.variation,lo=s.prOct,vv=c.steps[V],nn2=c.notes[V],ll=c.lens[V];
+      v.prTitle=c.name+' · '+c.sample+' · Pattern '+V;
+      v.prKeys=Array.from({length:24},(_,r)=>{const n=lo+23-r,bl=[1,3,6,8,10].includes(n%12),root=n===c.root;return {label:root||n%12===0?nm(n):'',bg:root?ACC:bl?'oklch(0.22 0.006 265)':'oklch(0.86 0.005 265)',ink:root?'oklch(0.2 0.02 78)':bl?T.muted:'oklch(0.35 0.01 265)',rowBg:root?'oklch(0.82 0.14 78 / .1)':bl?'oklch(0.145 0.006 265)':'oklch(0.175 0.006 265)',top:(r*13)+'px',play:()=>this.drumHit(ci)};});
+      v.prNotes=[];let above=0,below=0;
+      vv.forEach((vel,i)=>{if(!vel)return;const n=nn2[i];if(n>lo+23){above++;return;}if(n<lo){below++;return;}
+        v.prNotes.push({l:(i/16*100)+'%',t:((lo+23-n)*13)+'px',w:'calc('+(ll[i]/16*100)+'% - 2px)',label:nm(n),bg:'oklch(0.82 0.14 78 / '+(0.45+0.55*vel/127).toFixed(2)+')',ol:s.prSel===i?'2px solid oklch(0.97 0.004 265)':'none',
+          down:e=>{e.stopPropagation();if(e.button===2)return;const r=this.prRef.current.getBoundingClientRect();this.setState({prSel:i});this.drag={type:'prmove',ci,cur:i,curN:n,lastN:n,x0:e.clientX,y0:e.clientY,s0:i,n0:n,w:r.width};this.drumHit(ci);},
+          size:e=>{e.stopPropagation();const r=this.prRef.current.getBoundingClientRect();this.setState({prSel:i});this.drag={type:'prsize',ci,step:i,left:r.left,w:r.width};},
+          del:e=>{e.stopPropagation();e.preventDefault();this.drag=null;this.editPat(ci,p=>{p.v[i]=0;});this.setState({prSel:null});}});});
+      v.prAbove=above>0;v.prAboveTxt=above+' above';v.prBelow=below>0;v.prBelowTxt=below+' below';
+      v.prRootName=nm(c.root);
+      const setRoot=d=>this.setState(st=>({channels:st.channels.map((x,k)=>k===ci?{...x,root:clamp(x.root+d,24,96)}:x)}));
+      v.prRootDown=()=>setRoot(-1);v.prRootUp=()=>setRoot(1);
+      v.prRange=nm(lo)+' – '+nm(lo+23);v.prOctDown=()=>this.setState({prOct:Math.max(0,lo-12)});v.prOctUp=()=>this.setState({prOct:Math.min(104,lo+12)});
+      v.prLenBtns=[[1,'1/16'],[2,'1/8'],[4,'1/4'],[8,'1/2']].map(([n,l])=>({label:l,pick:()=>this.setState({prLen:n}),...seg(s.prLen,n)}));
+      v.prVel=s.prVel;v.prVelTrack=s.prVel?ACC:T.line;v.prVelKl=s.prVel?'13px':'2px';v.togglePrVel=()=>this.setState({prVel:!s.prVel});
+      v.prVelBars=vv.map((vel,i)=>vel?{l:'calc('+(i/16*100)+'% + 2px)',h:(vel/127*100)+'%',c:s.prSel===i?T.text:ACC,down:e=>{const r=e.currentTarget.parentNode.getBoundingClientRect();this.setState({prSel:i});this.drag={type:'prvel',ci,step:i,r};this.onMove(e);}}:null).filter(Boolean);
+      v.prClear=()=>{this.editPat(ci,p=>{p.v.fill(0);});this.setState({prSel:null});};
+      v.prClose=()=>this.setState({pr:null,prSel:null});
+      v.prPh=(cur>=0?((s.beat%16)/16*100):0)+'%';v.prPhOp=cur>=0?1:0;
+      v.prDown=e=>{if(e.button===2)return;const r=this.prRef.current.getBoundingClientRect();const col=clamp(Math.floor((e.clientX-r.left)/r.width*16),0,15),n=clamp(lo+23-Math.floor((e.clientY-r.top)/13),0,127);const len=Math.min(s.prLen,16-col);
+        this.editPat(ci,p=>{p.v[col]=p.v[col]||100;p.n[col]=n;p.l[col]=len;});this.setState({prSel:col});this.drag={type:'prmove',ci,cur:col,curN:n,lastN:n,x0:e.clientX,y0:e.clientY,s0:col,n0:n,w:r.width};this.drumHit(ci);};
+      v.prCtx=e=>e.preventDefault();
+    }
+    // performance
+    v.lenBtns=[4,8].map(n=>({label:n+' bars',pick:()=>this.setState({perfBars:n}),...seg(s.perfBars,n)}));
+    v.quant=s.quant==='Off'?'1/16':s.quant;
+    v.quantizeAll=()=>{const g=q||1;this.setState(st=>({notes:st.notes.map(n=>({...n,start:Math.round(n.start/g)*g,len:Math.max(g,Math.round(n.len/g)*g)}))}));this.showToast('Notes quantized to '+v.quant);};
+    v.clearNotes=()=>this.setState({notes:[],selNote:null});
+    v.toggleRec=this.toggleRec;
+    const ph=s.rec.phase;
+    v.recBg=ph==='rec'?REC:ph==='count'?'oklch(0.38 0.12 25)':T.raised;v.recInk=T.text;v.recDot=ph==='rec'?T.text:REC;
+    v.counting=ph==='count';v.countNum=String(Math.max(1,Math.ceil((s.rec.start-s.beat)/4)));
+    v.recLabel=ph==='rec'?'Recording · stop':ph==='count'?'Count-in '+v.countNum:'Record '+s.perfBars+' bars';
+    v.barLabels=Array.from({length:s.perfBars},(_,b)=>({l:(b/s.perfBars*100)+'%',t:String(b+1)}));
+    v.laneLabels=s.pads.map((p,i)=>({k:PL[i],name:p?p.name:'Empty',c:p?pc(i):'oklch(0.32 0.008 265)',color:p?'oklch(0.85 0.008 265)':T.dim,rowBg:fl(i)?pc(i,0.12):(i%2?'oklch(0.165 0.006 265)':'transparent')}));
+    v.gridBg='linear-gradient(90deg,oklch(0.36 0.008 265) 1px,transparent 1px) 0 0/'+(100/s.perfBars)+'% 100%,linear-gradient(90deg,oklch(0.25 0.008 265) 1px,transparent 1px) 0 0/'+(100/(s.perfBars*4))+'% 100%,linear-gradient(90deg,oklch(0.195 0.006 265) 1px,transparent 1px) 0 0/'+(100/total)+'% 100%';
+    v.rollRef=this.rollRef;v.velRef=this.velRef;
+    v.rollDown=e=>{const r=this.rollRef.current.getBoundingClientRect();const lane=clamp(Math.floor((e.clientY-r.top)/r.height*8),0,7);const g=q||1;const st=clamp(Math.floor((e.clientX-r.left)/r.width*total/g)*g,0,total-g);
+      const n={id:NID++,lane,start:st,len:g,vel:100};this.setState(x=>({notes:[...x.notes,n],selNote:n.id}));this.drag={type:'note',id:n.id,x0:e.clientX,y0:e.clientY,s0:st,l0:lane,w:r.width,h:r.height,total};this.flashPad(lane);};
+    v.notesV=s.notes.filter(n=>n.start<total).map(n=>({l:(n.start/total*100)+'%',w:'calc('+(n.len/total*100)+'% - 1px)',t:'calc('+(n.lane*12.5)+'% + 3px)',h:'calc(12.5% - 6px)',bg:pc(n.lane,(0.4+0.6*n.vel/127).toFixed(2)),ol:n.id===s.selNote?'2px solid oklch(0.97 0.004 265)':'none',
+      down:e=>{e.stopPropagation();const r=this.rollRef.current.getBoundingClientRect();this.setState({selNote:n.id});this.drag={type:'note',id:n.id,x0:e.clientX,y0:e.clientY,s0:n.start,l0:n.lane,w:r.width,h:r.height,total};this.flashPad(n.lane);}}));
+    v.velBars=s.notes.filter(n=>n.start<total).map(n=>({l:'calc('+(n.start/total*100)+'% + 1px)',h:(n.vel/127*100)+'%',c:n.id===s.selNote?T.text:pc(n.lane),down:e=>{this.setState({selNote:n.id});this.drag={type:'vel',id:n.id};this.onMove(e);}}));
+    let pp=ph==='rec'?(s.beat-s.rec.start)/total:ph==='count'?0:(Math.max(0,s.beat)%total)/total;
+    v.perfPh=(clamp(pp,0,1)*100)+'%';v.perfPhC=ph==='rec'?REC:T.text;
+    const sn=s.notes.find(n=>n.id===s.selNote);v.hasSelNote=!!sn;v.noSelNote=!sn;
+    if(sn){const p=s.pads[sn.lane];v.snColor=pc(sn.lane);v.snName=PL[sn.lane]+' · '+(p?p.name:'Empty pad');
+      v.snPos='Bar '+(Math.floor(sn.start/16)+1)+' · Beat '+(Math.floor(sn.start/4)%4+1)+' · '+((sn.start%4)+1).toFixed(sn.start%1?1:0);
+      v.snLen=sn.len+(sn.len===1?' step':' steps');v.snVel=sn.vel;
+      v.snLenDec=()=>this.updNote(sn.id,n=>({len:Math.max(0.5,n.len-(q||1))}));v.snLenInc=()=>this.updNote(sn.id,n=>({len:Math.min(total-n.start,n.len+(q||1))}));
+      v.snVelDec=()=>this.updNote(sn.id,n=>({vel:Math.max(1,n.vel-8)}));v.snVelInc=()=>this.updNote(sn.id,n=>({vel:Math.min(127,n.vel+8)}));}
+    v.delNote=this.delNote;
+
+    // export
+    const bps=s.bitDepth==='24-bit'?288000:192000;const chopL=s.pads.map((p,i)=>p?{p,i}:null).filter(Boolean);
+    const root='late-night-flip_'+s.bpm+'bpm_Fsm';
+    const items={
+      chops:chopL.map(({p,i})=>({key:'c'+i,file:(i===7?'semi':PL[i].toLowerCase())+'_'+slug(p.name)+'.wav',size:(p.end-p.start)*bps,c:pc(i)})),
+      drums:s.channels.map((c,ci)=>({key:'d'+ci,file:slug(c.sample.replace(/\.[^.]+$/,''))+'.wav',size:0.7*bps,c:'oklch(0.75 0.01 265)'})),
+      midiDrums:['A','B','C','D'].map(l=>({key:'m'+l,file:'drums_pattern_'+l+'.mid',size:900,meta:s.channels.reduce((a,c)=>a+c.steps[l].filter(x=>x>0).length,0)+' hits',c:ACC})).concat(s.channels.map((c,ci)=>{const cnt=['A','B','C','D'].reduce((a,l)=>a+c.steps[l].filter((x,i)=>x&&(c.notes[l][i]!==c.root||c.lens[l][i]>1)).length,0);return cnt?{key:'mel'+ci,file:slug(c.name)+'_melody_A-D.mid',size:1200,meta:cnt+' pitched notes',c:ACC}:null;}).filter(Boolean)),
+      midiPerf:[{key:'perf',file:'performance_'+s.perfBars+'bars.mid',size:600,meta:s.notes.filter(n=>n.start<total).length+' notes',c:'oklch(0.74 0.14 245)'}],
+      preview:[{key:'prev',file:'late-night-flip_preview_'+s.bpm+'bpm.'+s.previewFmt.toLowerCase(),size:s.perfBars*4*60/s.bpm*2*(s.previewFmt==='WAV'?bps:40000),meta:s.perfBars+' bars ×2',c:'oklch(0.78 0.15 150)'}]};
+    const gdef=[['chops','Sample chops','Each pad as a trimmed WAV with pitch, filter and envelope printed',['16-bit','24-bit'],'bitDepth'],
+      ['drums','Drum one-shots','The sounds currently loaded in the drum rack, including your swaps',['16-bit','24-bit'],'bitDepth'],
+      ['midiDrums','Drum pattern MIDI','Patterns A–D with GM drum notes. Channels edited in the piano roll also export as melodic MIDI',[],null],
+      ['midiPerf','Performance MIDI','Your recorded chop performance, one note per pad',[],null],
+      ['preview','Beat preview','Drums and chops rendered together for sharing',['WAV','MP3'],'previewFmt']];
+    let count=0,size=0;const on={};
+    v.expGroups=gdef.map(([id,title,desc,opts,optKey])=>{const g=s.exp[id];let gs=0,gc=0;
+      const its=items[id].map(it=>{const sel=g&&!s.expOff[it.key];if(sel){gs+=it.size;gc++;}
+        return {file:it.file,meta:it.meta||fmtB(it.size),c:it.c,ckBg:sel?ACC:'transparent',ckBorder:sel?ACC:'oklch(0.4 0.01 265)',ckOp:sel?1:0,toggle:()=>this.setState(st=>({expOff:{...st.expOff,[it.key]:!st.expOff[it.key]}}))};});
+      count+=gc;size+=gs;on[id]=gc;
+      return {title,desc,meta:gc+' files · '+fmtB(gs),items:its,op:g?1:0.45,ckBg:g?ACC:'transparent',ckBorder:g?ACC:'oklch(0.4 0.01 265)',ckOp:g?1:0,
+        toggle:()=>this.setState(st=>({exp:{...st.exp,[id]:!st.exp[id]}})),
+        opts:opts.map(o=>({label:o,pick:()=>this.setState({[optKey]:o}),...seg(s[optKey],o)}))};});
+    v.expMeta='Late Night Flip · '+s.bpm+' BPM · F♯m · '+filled+' chops · '+s.perfBars+'-bar performance';
+    const presets={Everything:{chops:true,drums:true,midiDrums:true,midiPerf:true,preview:true},'Audio only':{chops:true,drums:true,midiDrums:false,midiPerf:false,preview:true},'MIDI only':{chops:false,drums:false,midiDrums:true,midiPerf:true,preview:false}};
+    v.presetBtns=Object.keys(presets).map(l=>{const m=Object.keys(presets[l]).every(k=>presets[l][k]===s.exp[k]);return {label:l,bg:m?T.raised:'transparent',color:m?T.text:T.muted,pick:()=>this.setState({exp:{...presets[l]},zip:l==='Everything'?true:s.zip})};});
+    v.zipTrack=s.zip?ACC:T.line;v.zipKl=s.zip?'13px':'2px';v.toggleZip=()=>this.setState({zip:!s.zip});
+    v.zipName=s.zip?root+'.zip':count+' separate files';
+    v.dawBtns=DAWS.map(([d])=>({label:d,pick:()=>this.setState({daw:d}),bg:s.daw===d?'oklch(0.82 0.14 78 / .12)':'transparent',color:s.daw===d?ACC:T.muted,border:s.daw===d?'oklch(0.82 0.14 78 / .5)':T.line}));
+    const off=DAWS.find(d=>d[0]===s.daw)[1];const nn=n=>NN[n%12]+(Math.floor(n/12)+off);
+    v.dawName=s.daw;
+    v.tree=[{name:root+'/',pad:'0px',color:T.text,meta:''}];
+    if(on.chops)v.tree.push({name:'audio/chops/',pad:'14px',color:'oklch(0.85 0.008 265)',meta:on.chops+' wav'});
+    if(on.drums)v.tree.push({name:'audio/drums/',pad:'14px',color:'oklch(0.85 0.008 265)',meta:on.drums+' wav'});
+    if(on.midiDrums||on.midiPerf)v.tree.push({name:'midi/',pad:'14px',color:'oklch(0.85 0.008 265)',meta:(on.midiDrums+on.midiPerf)+' mid'});
+    if(on.preview)v.tree.push({name:'preview/',pad:'14px',color:'oklch(0.85 0.008 265)',meta:'1 '+s.previewFmt.toLowerCase()});
+    v.tree.push({name:'project.json',pad:'14px',color:'oklch(0.85 0.008 265)',meta:'bpm, key, swing, map'},{name:'README.txt',pad:'14px',color:'oklch(0.85 0.008 265)',meta:''});
+    v.noteMap=chopL.map(({p,i})=>({k:PL[i],c:pc(i),name:p.name,note:nn(48+i)}));
+    v.drumMapTxt='Drums use GM numbers: Kick '+nn(36)+', Snare '+nn(38)+', Hi-hat '+nn(42)+', Perc '+nn(37)+', 808 '+nn(35)+'.';
+    size+=4000;v.fileCount=(count+2)+' files'+(s.zip?' in one ZIP':'');v.totalSize=fmtB(size*(s.zip?0.92:1));
+    v.expIdle=s.expState==='idle';v.expRunning=s.expState==='running';v.expDone=s.expState==='done';
+    v.runExport=this.runExport;v.exportLabel=s.zip?'Export project ZIP':'Export '+(count+2)+' files';
+    v.expPct=Math.round(s.expProg)+'%';v.expStage=s.expProg<35?'Rendering chops':s.expProg<55?'Writing MIDI':s.expProg<85?'Rendering preview':'Packaging';
+    v.doneTxt=(s.zip?root+'.zip':(count+2)+' files')+' saved to Downloads · '+v.totalSize;
+
+    // status
+    const hk=(k,t)=>({k,t});
+    if(ws==='chop'){v.statusMode=s.mode==='capture'?'Capture: keys drop cue points':'Perform: keys play chops';v.modeColor=s.mode==='capture'?REC:ACC;
+      v.hints=[hk('Space','Play'),hk('A–;','Pads'),hk('M','Capture / Perform'),hk('1 2 3','Workspaces')];}
+    else if(ws==='sketch'){v.statusMode=ph==='rec'?'Recording performance':ph==='count'?'Count-in':'Sketch: pads and drums are live';v.modeColor=ph!=='off'?REC:'oklch(0.78 0.17 145)';
+      v.hints=[hk('Space','Play loop'),hk('A–;','Chops'),hk('Z–B','Drums'),hk('R','Record'),hk('⌫','Delete note'),hk('← →','Nudge')];if(s.pr!=null)v.hints=[hk('Space','Play loop'),hk('↑ ↓','Transpose'),hk('⇧ ↑','Octave'),hk('← →','Move'),hk('⌫','Delete'),hk('Esc','Close piano roll')];}
+    else{v.statusMode='Export';v.modeColor=ACC;v.hints=[hk('Space','Preview'),hk('1 2 3','Workspaces')];}
+    if(this.props.keyHints===false)v.hints=[];
+    v.hasToast=!!s.toast;v.toastText=s.toast?s.toast.text:'';v.toastColor=s.toast?s.toast.color:ACC;
+    v.fileRef=this.fileRef;v.rootH=this.props.embedded?'100%':'100vh';
+    return v;
+  }
+  setStep(ci,i,val){this.editPat(ci,(p,c)=>{if(val&&!p.v[i]){p.n[i]=c.root;p.l[i]=1;}p.v[i]=val;});if(val)this.drumHit(ci);}
+  editPat(ci,fn){this.setState(st=>({channels:st.channels.map((c,k)=>{if(k!==ci)return c;const V=st.variation;const p={v:c.steps[V].slice(),n:c.notes[V].slice(),l:c.lens[V].slice()};fn(p,c);return {...c,steps:{...c.steps,[V]:p.v},notes:{...c.notes,[V]:p.n},lens:{...c.lens,[V]:p.l}};})}));}
+  togglePr(ci){const s=this.state;if(s.pr===ci){this.setState({pr:null,prSel:null});return;}const c=s.channels[ci];this.setState({pr:ci,prSel:null,prOct:clamp(c.root-12,0,104)});}
+}
+</script>
+</body>
+</html>
