@@ -1,10 +1,12 @@
 // The only file that knows both the store and the engine. It pushes a snapshot to the engine on
 // every project change, forwards engine events to the store, and runs keyboard/button actions.
 import * as engine from '../engine';
+import { mergeNotes } from '../model/performance';
 import { projectStore } from '../store/projectStore';
 import { uiStore, type Workspace } from '../store/uiStore';
 import type { Action } from './keyboard';
 import { padPress, padRelease, releaseAllPads, triggers } from './pads';
+import { deleteSelectedPerfNote, nudgeSelectedPerfNote } from './performance';
 import { deleteSelectedRollNote, drumPress, moveSelectedRollNote, togglePianoRoll, transposeSelectedRollNote } from './sketch';
 import { toSnapshot } from './snapshot';
 
@@ -31,6 +33,21 @@ export async function startBridge(): Promise<void> {
     engine.sync(toSnapshot(s.project, engine.hasAudio));
   });
   engine.on('transport', ({ transport }) => uiStore.setState({ transport }));
+  engine.on('rec', ({ phase }) => uiStore.setState(phase === 'off' ? { recPhase: phase, takeNotes: [] } : { recPhase: phase }));
+  engine.on('recNoteOn', (n) => uiStore.setState((s) => ({ takeNotes: [...s.takeNotes, { ...n, len: null }] })));
+  engine.on('recNoteOff', ({ triggerId, len }) =>
+    uiStore.setState((s) => ({ takeNotes: s.takeNotes.map((n) => (n.triggerId === triggerId ? { ...n, len } : n)) })),
+  );
+  engine.on('recEnd', ({ reason, notes, full }) => {
+    const ui = uiStore.getState();
+    if (reason === 'cancelled') return ui.showToast('Recording cancelled', 'dim');
+    if (reason === 'discarded') return;
+    if (notes.length === 0) return ui.showToast('Nothing recorded', 'dim');
+    // The whole take is one undo step. The engine is synced before this returns.
+    const bars = projectStore.getState().project.perfBars;
+    projectStore.getState().update((p) => ({ ...p, perfNotes: mergeNotes(p.perfNotes, notes) }));
+    ui.showToast(full ? 'The performance is full (2000 notes). Some notes were not recorded.' : `Recorded ${reason === 'done' ? `${bars} bars` : 'take'} · ${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`, 'record');
+  });
   engine.on('interrupted', () => {
     triggers.clear();
     refreshSound();
@@ -49,6 +66,8 @@ export async function startBridge(): Promise<void> {
 export function goToWorkspace(next: Workspace): void {
   const ui = uiStore.getState();
   if (ui.workspace === next) return;
+  // Leaving Sketch throws away a take in progress.
+  if (ui.workspace === 'sketch') engine.recordDiscard();
   if (ui.workspace === 'chop' || next === 'chop') {
     engine.loopStop();
     engine.songPause();
@@ -96,8 +115,8 @@ export function panic(): void {
 
 export function record(): void {
   goToWorkspace('sketch');
-  // Recording arrives in Milestone 8.
-  uiStore.getState().showToast('Recording is not built yet', 'dim');
+  void engine.resume().then(refreshSound);
+  engine.recordToggle();
 }
 
 export function undo(): void {
@@ -137,9 +156,9 @@ export function runAction(a: Action): void {
     case 'clearSelection':
       return uiStore.setState({ selection: null });
     case 'deleteSelected':
-      return a.target === 'roll' ? deleteSelectedRollNote() : undefined; // performance notes arrive in Milestone 8
+      return a.target === 'roll' ? deleteSelectedRollNote() : deleteSelectedPerfNote();
     case 'moveSelected':
-      return a.target === 'roll' ? moveSelectedRollNote(a.steps) : undefined;
+      return a.target === 'roll' ? moveSelectedRollNote(a.steps) : nudgeSelectedPerfNote(a.steps);
     case 'transposeSelected':
       return transposeSelectedRollNote(a.semitones);
   }

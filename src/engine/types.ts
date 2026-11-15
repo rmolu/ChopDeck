@@ -54,6 +54,8 @@ export interface EngineSnapshot {
   padOverlap: boolean;
   variation: PatternId;
   perfBars: 4 | 8;
+  /** Recording grid in steps (2, 1 or 0.5), or null for quantize Off. */
+  quantize: number | null;
   pads: (SnapshotPad | null)[];
   channels: SnapshotChannel[];
   perfNotes: PerfNote[];

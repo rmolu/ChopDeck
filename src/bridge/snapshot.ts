@@ -2,6 +2,9 @@
 import type { EngineSnapshot } from '../engine';
 import type { Project } from '../model/schema';
 
+/** Quantize setting -> grid size in steps (16th notes). */
+export const QUANTIZE_STEPS: Record<Project['quantize'], number | null> = { Off: null, '1/8': 2, '1/16': 1, '1/32': 0.5 };
+
 export function toSnapshot(p: Project, isReady: (audioId: string) => boolean = () => true): EngineSnapshot {
   return {
     bpm: p.bpm,
@@ -11,6 +14,7 @@ export function toSnapshot(p: Project, isReady: (audioId: string) => boolean = (
     padOverlap: p.padOverlap,
     variation: p.variation,
     perfBars: p.perfBars,
+    quantize: QUANTIZE_STEPS[p.quantize],
     pads: p.pads.map((pad) => {
       const track = pad && p.tracks.find((t) => t.id === pad.trackId);
       if (!pad || !track) return null;

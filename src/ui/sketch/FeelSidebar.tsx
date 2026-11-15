@@ -1,6 +1,7 @@
 import { pickGroove, pickKit, setQuantize, setSwing } from '../../bridge/sketch';
 import { GROOVES, KITS, parseRow } from '../../model/grooves';
 import { projectStore, useProject } from '../../store/projectStore';
+import { useUi } from '../../store/uiStore';
 import styles from './Sketch.module.css';
 
 const QUANTIZE = ['Off', '1/8', '1/16', '1/32'] as const;
@@ -10,6 +11,8 @@ export function FeelSidebar() {
   const kit = useProject((s) => s.project.kit);
   const swing = useProject((s) => s.project.swing);
   const quantize = useProject((s) => s.project.quantize);
+  // The grid cannot change while a take is counting in or recording.
+  const locked = useUi((s) => s.recPhase !== 'off');
 
   return (
     <aside className={styles.side} aria-label="Groove, kit and feel">
@@ -81,7 +84,7 @@ export function FeelSidebar() {
           <span className={styles.fieldTop}>Quantize grid</span>
           <div className={styles.segFour} role="group" aria-label="Quantize grid">
             {QUANTIZE.map((q) => (
-              <button key={q} className={styles.segMono} aria-pressed={quantize === q} onClick={() => setQuantize(q)}>
+              <button key={q} className={styles.segMono} aria-pressed={quantize === q} disabled={locked} onClick={() => setQuantize(q)}>
                 {q}
               </button>
             ))}

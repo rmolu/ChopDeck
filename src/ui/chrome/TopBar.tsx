@@ -92,14 +92,14 @@ export function TopBar() {
 
       <div className={styles.right}>
         <div className={styles.bpm} role="group" aria-label="Tempo">
-          <button className={styles.bpmStep} aria-label="Slower" disabled={bpm <= BPM_MIN} onClick={() => setBpm(bpm - 1)}>
+          <button className={styles.bpmStep} aria-label="Slower" disabled={bpm <= BPM_MIN || recPhase !== 'off'} onClick={() => setBpm(bpm - 1)}>
             –
           </button>
           <div className={styles.bpmValue} aria-live="polite">
             <span className={styles.bpmNumber}>{bpm}</span>
             <span className={styles.unit}>BPM</span>
           </div>
-          <button className={styles.bpmStep} aria-label="Faster" disabled={bpm >= BPM_MAX} onClick={() => setBpm(bpm + 1)}>
+          <button className={styles.bpmStep} aria-label="Faster" disabled={bpm >= BPM_MAX || recPhase !== 'off'} onClick={() => setBpm(bpm + 1)}>
             +
           </button>
         </div>

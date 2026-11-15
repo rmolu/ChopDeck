@@ -27,6 +27,8 @@ export interface UiState {
   chopMode: ChopMode;
   transport: 'idle' | 'song' | 'loop';
   recPhase: 'off' | 'count' | 'rec';
+  /** Notes of the take being recorded, drawn as they arrive. Not in the project until the take ends. */
+  takeNotes: { triggerId: number; lane: number; start: number; len: number | null }[];
   /** Index of the channel whose piano roll is open (Milestone 7). */
   pianoRoll: number | null;
   selection: { kind: 'roll' | 'perf'; id: string } | null;
@@ -73,6 +75,7 @@ export const uiStore = createStore<UiState>()((set) => ({
   chopMode: 'capture',
   transport: 'idle',
   recPhase: 'off',
+  takeNotes: [],
   pianoRoll: null,
   selection: null,
   rollLow: 48,

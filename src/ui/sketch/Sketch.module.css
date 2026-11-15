@@ -159,6 +159,10 @@
   font-size: 10px;
   color: var(--muted);
 }
+.segMono:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .segMono[aria-pressed='true'] {
   background: var(--raised);
   color: var(--text);
@@ -811,4 +815,289 @@
   padding: 0 10px 8px 72px;
   font-size: 11px;
   color: var(--dim);
+}
+
+/* ---------- performance panel ---------- */
+.perf {
+  flex: 1;
+  min-height: 300px;
+  border-radius: var(--r-card);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.perf[data-collapsed='true'] {
+  flex: none;
+  min-height: 0;
+}
+.perfHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.perfHead .headRight {
+  gap: 8px;
+}
+.perfButton {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-segment);
+  background: var(--raised);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.perfButton:disabled,
+.segButton:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.perfButtonMono {
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+.recButton {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--r-segment);
+  background: var(--raised);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 118px;
+  justify-content: center;
+  white-space: nowrap;
+}
+.recButton[data-phase='count'] {
+  background: var(--record-armed);
+}
+.recButton[data-phase='rec'] {
+  background: var(--record);
+}
+.recDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--record);
+}
+.recButton[data-phase='rec'] .recDot {
+  background: var(--text);
+}
+.perfGrid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  grid-template-rows: 18px minmax(0, 1fr) 52px;
+  column-gap: 10px;
+  row-gap: 4px;
+}
+.barLabels {
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--status-text);
+}
+.barLabel {
+  position: absolute;
+  top: 2px;
+  padding-left: 4px;
+  border-left: 1px solid oklch(0.34 0.008 265);
+}
+.laneLabels {
+  display: grid;
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+}
+.laneLabel {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: oklch(0.85 0.008 265);
+  min-width: 0;
+}
+.laneLabel[data-empty='true'] {
+  color: var(--dim);
+}
+.laneChip {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--r-chip);
+  background: oklch(0.32 0.008 265);
+  color: oklch(0.2 0.02 265);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.laneName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.perfRoll {
+  position: relative;
+  border-radius: var(--r-small);
+  background: var(--inset);
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+}
+.perfRoll[data-locked='true'] {
+  cursor: default;
+}
+.laneRows {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: repeat(8, 1fr);
+  pointer-events: none;
+}
+.laneRow {
+  border-bottom: 1px solid oklch(0.19 0.006 265);
+}
+.laneRow[data-odd='true'] {
+  background: oklch(0.165 0.006 265);
+}
+.laneFlash {
+  width: 100%;
+  height: 100%;
+}
+.perfLines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.perfNote {
+  position: absolute;
+  height: calc(12.5% - 6px);
+  min-width: 3px;
+  border-radius: var(--r-chip);
+  cursor: grab;
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.3);
+}
+.perfNote[data-selected='true'],
+.perfNote:focus-visible {
+  outline: 2px solid oklch(0.97 0.004 265);
+  outline-offset: 1px;
+}
+.takeNote {
+  outline: 1px solid var(--record);
+  pointer-events: none;
+}
+.countIn {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: oklch(0.13 0.005 265 / 0.55);
+  pointer-events: none;
+}
+.countInner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.countNum {
+  font-family: var(--font-mono);
+  font-size: 56px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--record);
+}
+.countText {
+  font-size: 12px;
+  color: oklch(0.8 0.01 265);
+}
+.perfPlayhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+  pointer-events: none;
+}
+.perfVelLabel {
+  font-size: 10px;
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 4px;
+}
+.perfVel {
+  position: relative;
+  border-radius: var(--r-small);
+  background: var(--inset);
+  overflow: hidden;
+  touch-action: none;
+}
+.perfVelBar {
+  position: absolute;
+  bottom: 0;
+  width: 5px;
+  border-radius: 2px 2px 0 0;
+  cursor: ns-resize;
+}
+.perfFoot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--muted);
+  height: 28px;
+  flex: none;
+}
+.perfHint {
+  color: var(--status-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.footName {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.footChip {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.footMono {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+.footButton {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--raised);
+}
+.footValue {
+  font-family: var(--font-mono);
+  text-align: center;
+  color: var(--text);
+  white-space: nowrap;
+}
+.footDelete {
+  margin-left: auto;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--r-small);
+  background: var(--raised);
+  color: oklch(0.75 0.15 25);
 }

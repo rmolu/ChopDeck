@@ -8,11 +8,12 @@ import { buildMaster, type Master } from './context';
 import { generateSound, isGeneratedSound, SYNTH_RATE } from './drums/synth';
 import { createLiveSink, type LiveSink } from './liveSink';
 import { filterFreqs, semitoneRatio, stepDur, velGain, volGain } from './math';
+import { mergeNotes, Take } from './recorder';
 import { renderSnapshot, trimmedLength } from './render';
 import { ensureReversed, pruneReversed } from './reverse';
 import { SongPlayer } from './songPlayer';
 import { loopSteps } from './timeline';
-import type { EngineSnapshot, SnapshotPad, Voice } from './types';
+import type { EngineSnapshot, PerfNote, SnapshotPad, Voice } from './types';
 import { padSource, padVoiceParams, type VoiceEnv } from './voices/dispatch';
 import { startDrumVoice, type DrumVoice } from './voices/drumVoice';
 import { startPadVoice, type PadVoice } from './voices/padVoice';
@@ -29,6 +30,7 @@ const EMPTY: EngineSnapshot = {
   padOverlap: false,
   variation: 'A',
   perfBars: 4,
+  quantize: 1,
   pads: [],
   channels: [],
   perfNotes: [],
@@ -54,6 +56,16 @@ const liveDrumVoices = new Map<number, DrumVoice>(); // channel -> voice
 let padPlay: { voice: Voice; pad: number; startedAt: number; start: number; end: number; reverse: boolean; rate: number; loops: boolean } | null = null;
 
 export type Transport = 'idle' | 'song' | 'loop';
+export type RecPhase = 'off' | 'count' | 'rec';
+export type RecEndReason = 'done' | 'early' | 'cancelled' | 'discarded';
+
+/** Most performance notes a project may hold (PLAN.md §9). */
+const MAX_PERF_NOTES = 2000;
+/** The take being counted in or recorded. */
+let take: Take | null = null;
+let recPhase: RecPhase = 'off';
+/** True when the transport was started just for this recording (so cancelling the count-in stops it). */
+let recStartedTransport = false;
 
 /** Thrown by loadAudio. `code` lets the UI pick a clear message. */
 export class AudioLoadError extends Error {
@@ -66,10 +78,19 @@ export class AudioLoadError extends Error {
 type EventMap = {
   transport: { transport: Transport };
   interrupted: { reason: string };
+  rec: { phase: RecPhase };
+  recNoteOn: { triggerId: number; lane: number; start: number };
+  recNoteOff: { triggerId: number; len: number };
+  /** `notes` is the finished take ('done' and 'early' only; empty otherwise). */
+  recEnd: { reason: RecEndReason; notes: PerfNote[]; full: boolean };
 };
 const listeners: { [K in keyof EventMap]: Set<(p: EventMap[K]) => void> } = {
   transport: new Set(),
   interrupted: new Set(),
+  rec: new Set(),
+  recNoteOn: new Set(),
+  recNoteOff: new Set(),
+  recEnd: new Set(),
 };
 export function on<K extends keyof EventMap>(name: K, fn: (payload: EventMap[K]) => void): () => void {
   listeners[name].add(fn);
@@ -97,9 +118,12 @@ export async function init(): Promise<void> {
     now: () => audio.currentTime,
     wallNow: () => performance.now() / 1000,
     sink,
-    getSnapshot: () => snapshot,
+    // Windows that sound after the take ends must already contain the take's notes.
+    getSnapshot: (afterTake) => (afterTake && take ? { ...snapshot, perfNotes: mergeNotes(snapshot.perfNotes, take.current()) } : snapshot),
     onInterrupt: (reason) => interrupt(reason),
     onEnd: () => emit('transport', { transport: 'idle' }),
+    onTakeStart: () => setRecPhase('rec'),
+    onTakeEnd: () => endTake('done'),
   });
   song = new SongPlayer(ctx, master.input, (id) => buffers.get(id), () => emit('transport', { transport: currentTransport() }));
   const worker = new Worker(new URL('./clockWorker.ts', import.meta.url), { type: 'module' });
@@ -136,6 +160,7 @@ const currentTransport = (): Transport => (clock?.running ? 'loop' : song?.playi
 
 function interrupt(reason: string): void {
   interrupted = ctx?.state !== 'running';
+  endTake('discarded');
   if (clock.running) clock.stop();
   song.pause();
   silenceLive(STOP_FADE);
@@ -258,6 +283,10 @@ export function padDown(i: number): number {
   livePadVoices.set(voice, i);
   padPlay = { voice, pad: i, startedAt: now, start: pad.start, end: pad.end, reverse: pad.reverse, rate: params.rate, loops: pad.mode === 'loop' };
   held.set(id, { voice, releaseSec: params.releaseSec, sustained: pad.mode !== 'oneshot' });
+  if (take) {
+    const start = take.noteOn(id, i, pressTime());
+    if (start !== null) emit('recNoteOn', { triggerId: id, lane: i, start });
+  }
   voice.onended = () => {
     livePadVoices.delete(voice);
     held.delete(id);
@@ -266,8 +295,14 @@ export function padDown(i: number): number {
 }
 
 export function padUp(triggerId: number): void {
+  if (!ctx) return;
+  // The recorded note ends at key-up even if a short one-shot chop has already finished sounding.
+  if (take) {
+    const len = take.noteOff(triggerId, pressTime());
+    if (len !== null) emit('recNoteOff', { triggerId, len });
+  }
   const h = held.get(triggerId);
-  if (!h || !ctx) return; // an "up" with no matching "down" is ignored
+  if (!h) return; // an "up" with no matching "down" is ignored
   held.delete(triggerId);
   if (h.sustained) h.voice.release(ctx.currentTime, h.releaseSec);
 }
@@ -275,6 +310,16 @@ export function padUp(triggerId: number): void {
 /** End every held trigger now (window lost focus, etc.). The loop keeps running. */
 export function releaseAll(): void {
   for (const id of [...held.keys()]) padUp(id);
+  if (ctx) take?.closeAll(pressTime());
+}
+
+/**
+ * When a key press really happened on the audio clock: the player presses in time with what they
+ * hear, which left the engine `outputLatency` ago (limited to 0–100 ms).
+ */
+function pressTime(): number {
+  const latency = Math.min(0.1, Math.max(0, ctx!.outputLatency || 0));
+  return ctx!.currentTime - latency;
 }
 
 function silenceLive(fadeSec: number): void {
@@ -288,6 +333,7 @@ function silenceLive(fadeSec: number): void {
 /** All sounds off. */
 export function panic(): void {
   if (!ctx) return;
+  endTake('discarded');
   const wasRunning = clock.running;
   clock.stop();
   song.pause();
@@ -355,18 +401,85 @@ export function loopStart(): void {
 
 export function loopStop(): void {
   if (!ctx || !clock.running) return;
+  // Space during a take keeps what was played; during the count-in it cancels.
+  endTake(recPhase === 'rec' ? 'early' : 'cancelled');
   clock.stop();
   emit('transport', { transport: 'idle' });
+}
+
+// ---------- recording (PLAN.md §6.7) ----------
+function setRecPhase(phase: RecPhase): void {
+  if (recPhase === phase) return;
+  recPhase = phase;
+  emit('rec', { phase });
+}
+
+/** Close the take. 'done' and 'early' hand its notes to the listener (which adds them to the project). */
+function endTake(reason: RecEndReason): void {
+  if (!take || !ctx) return;
+  const finished = take;
+  const keep = reason === 'done' || reason === 'early';
+  // Keys still held get their note closed here; their sound carries on until the key is released.
+  if (keep) finished.closeAll(pressTime());
+  const notes = keep ? finished.current() : [];
+  // The listener writes the notes into the project and syncs before the take is dropped, so the
+  // clock never sees a moment without them.
+  emit('recEnd', { reason, notes, full: finished.full });
+  take = null;
+  clock.clearTake();
+  setRecPhase('off');
+}
+
+/**
+ * Record button / R. Stopped: one count-in bar, then the take. Playing: the take starts at the
+ * next bar line. During the take: stop recording and keep what was played. During the count-in: cancel.
+ */
+export function recordToggle(): void {
+  if (!ctx) return;
+  if (take) {
+    const counting = recPhase === 'count';
+    endTake(counting ? 'cancelled' : 'early');
+    if (counting && recStartedTransport) {
+      clock.stop();
+      emit('transport', { transport: 'idle' });
+    }
+    return;
+  }
+  recStartedTransport = !clock.running;
+  if (recStartedTransport) {
+    song.pause();
+    clock.start({ countIn: true });
+    emit('transport', { transport: 'loop' });
+  } else {
+    clock.armTake();
+  }
+  const info = clock.takeInfo();
+  if (!info) return;
+  take = new Take({
+    startTime: info.startTime,
+    stepDur: info.stepDur,
+    total: loopSteps(snapshot),
+    q: snapshot.quantize,
+    maxNotes: Math.max(0, MAX_PERF_NOTES - snapshot.perfNotes.length),
+  });
+  setRecPhase('count');
+}
+
+/** Leaving Sketch etc.: throw the take away. Playback is not touched. */
+export function recordDiscard(): void {
+  endTake('discarded');
 }
 
 export function getPosition(): {
   transport: Transport;
   step: number;
+  /** Beats left in the count-in, while counting. */
+  countBeatsLeft: number | null;
   songSec: number;
   /** Where the most recent live chop is in its song, while it sounds. */
   padPlayhead: { pad: number; sec: number } | null;
 } {
-  if (!ctx) return { transport: 'idle', step: 0, songSec: 0, padPlayhead: null };
+  if (!ctx) return { transport: 'idle', step: 0, countBeatsLeft: null, songSec: 0, padPlayhead: null };
   let padPlayhead: { pad: number; sec: number } | null = null;
   if (padPlay && !padPlay.voice.ended) {
     const duration = padPlay.end - padPlay.start;
@@ -375,7 +488,14 @@ export function getPosition(): {
     into = Math.min(into, duration);
     padPlayhead = { pad: padPlay.pad, sec: padPlay.reverse ? padPlay.end - into : padPlay.start + into };
   }
-  return { transport: currentTransport(), step: clock.running ? clock.positionStep() : 0, songSec: song.position(), padPlayhead };
+  const counting = recPhase === 'count' ? clock.takeInfo() : null;
+  return {
+    transport: currentTransport(),
+    step: clock.running ? clock.positionStep() : 0,
+    countBeatsLeft: counting ? counting.beatsLeft : null,
+    songSec: song.position(),
+    padPlayhead,
+  };
 }
 
 // ---------- export ----------

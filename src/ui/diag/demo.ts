@@ -35,6 +35,7 @@ export const demoProject = (pad: SnapshotPad | null): EngineSnapshot => ({
   padOverlap: false,
   variation: 'A',
   perfBars: 4,
+  quantize: 1,
   pads: [pad],
   channels: [
     { bufferId: 'trap.kick@1', vol: 0.56, mute: false, root: 60, play: 'oneshot', notes: [note(0), note(6), note(10)] },

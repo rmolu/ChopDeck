@@ -65,6 +65,7 @@ export const project = (over: Partial<EngineSnapshot> = {}): EngineSnapshot => (
   padOverlap: false,
   variation: 'A',
   perfBars: 4,
+  quantize: 1,
   pads: [],
   channels: [],
   perfNotes: [],
