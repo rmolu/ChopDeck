@@ -14,6 +14,9 @@ export interface TestResult {
   detail: string;
 }
 
+/** Recorder position-counter offsets seen during the last run (for the stats line). */
+export const counterOffsets: number[] = [];
+
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const ms = (sec: number): string => `${(sec * 1000).toFixed(3)} ms`;
 
@@ -59,13 +62,6 @@ async function prepare(): Promise<void> {
   await engine.resume();
   await engine.ensureSounds(['test.tick@1', 'trap.kick@1', 'trap.snare@1', 'trap.hat@1', 'trap.808@1']);
   engine.panic();
-  // Warm-up: the first recorder created after sound is switched on reports its position two audio
-  // blocks (256 samples) off in Chrome. Run one short throwaway recording so real tests start settled.
-  const d = engine.diagAccess();
-  const warmUp = await createTap(d.ctx, d.input);
-  warmUp.start();
-  await sleep(120);
-  await warmUp.stop();
 }
 
 interface LiveRun {
@@ -94,6 +90,7 @@ async function liveRun(project: EngineSnapshot, tailMs: number, during?: () => (
   d.clock.onBooked = null;
   await sleep(tailMs);
   const capture = await tap.stop();
+  counterOffsets.push(capture.counterOffset);
   engine.panic();
   return { capture, booked, anchor, skipped: d.clock.stats.skipped - skippedBefore };
 }
@@ -175,7 +172,7 @@ async function t7(): Promise<TestResult> {
     id: 'T7',
     name: 'Recovery',
     pass,
-    detail: `page frozen 400 ms: ${run.skipped} notes skipped, ${m.extra} bunched or stray, later notes on the grid: ${onGrid && lastBar.size === 16 ? 'yes' : 'NO'}, worst error ${ms(m.maxError)}`,
+    detail: `page frozen 400 ms: ${run.skipped} notes skipped, ${m.missing} booked but not heard, ${m.extra} bunched or stray, later notes on the grid: ${onGrid && lastBar.size === 16 ? 'yes' : 'NO'}, worst error ${ms(m.maxError)}`,
   };
 }
 
@@ -235,6 +232,7 @@ async function t4(): Promise<TestResult> {
   }
   await sleep(100);
   const c = await tap.stop();
+  counterOffsets.push(c.counterOffset);
   const sr = c.sampleRate;
   const end = (c.startFrame + c.samples.length) / sr;
   let worst = 0;
@@ -284,6 +282,7 @@ export const TESTS: { id: string; name: string; run: () => Promise<TestResult> }
 
 export async function runAll(onResult: (r: TestResult) => void, onStart?: (id: string) => void): Promise<void> {
   await prepare();
+  counterOffsets.length = 0;
   const saved = engine.diagAccess().getSnapshot();
   for (const t of TESTS) {
     onStart?.(t.id);

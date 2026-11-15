@@ -1,6 +1,6 @@
 // Milestone 0: one plain test page (no design yet). The real interface starts in Milestone 1.
 import * as engine from './engine';
-import { runAll, TESTS } from './engine/diag/tests';
+import { counterOffsets, runAll, TESTS } from './engine/diag/tests';
 import { encodeWav } from './export/wav';
 import { DEMO_SOUNDS, demoProject, firstTwoSeconds, SONG_ID } from './ui/demo';
 import './ui/plain.css';
@@ -197,7 +197,7 @@ async function diagPage(): Promise<void> {
     );
     summary.textContent = passed === TESTS.length ? `All ${TESTS.length} tests PASS` : `${TESTS.length - passed} of ${TESTS.length} tests FAILED`;
     const s = engine.getStats();
-    stats.textContent = `Sample rate ${engine.getInfo().sampleRate} Hz · latest scheduler wake-up delay ${s.maxTickLatenessMs.toFixed(1)} ms (includes the deliberate freezes) · notes skipped ${s.skipped} (expected in T7 only) · interruptions ${s.interruptions}`;
+    stats.textContent = `Sample rate ${engine.getInfo().sampleRate} Hz · latest scheduler wake-up delay ${s.maxTickLatenessMs.toFixed(1)} ms (includes the deliberate freezes) · notes skipped ${s.skipped} (expected in T7 only) · interruptions ${s.interruptions} · recorder counter offsets (samples, calibrated out): ${counterOffsets.join(', ')}`;
     runBtn.disabled = false;
   });
 }
