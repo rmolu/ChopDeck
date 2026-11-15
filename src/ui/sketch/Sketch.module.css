@@ -251,7 +251,7 @@
 /* ---------- drum rack ---------- */
 .channel {
   display: grid;
-  grid-template-columns: 14px 180px 64px 30px minmax(0, 1fr);
+  grid-template-columns: 14px 180px 64px 48px 30px minmax(0, 1fr);
   gap: 10px;
   align-items: center;
   height: 34px;
@@ -404,9 +404,57 @@
   pointer-events: none;
 }
 .rackFoot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   font-size: 11px;
   color: var(--dim);
   padding: 6px 0 0 24px;
+}
+.addChannel {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--r-segment);
+  border: 1px dashed oklch(0.33 0.008 265);
+  color: var(--muted);
+  font-size: 12px;
+  flex: none;
+}
+.addChannel:hover:not(:disabled) {
+  color: var(--text);
+}
+.addChannel:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.swap {
+  height: 26px;
+  border-radius: var(--r-small);
+  background: var(--raised);
+  color: oklch(0.75 0.01 265);
+  font-size: 11px;
+}
+.swap:hover {
+  color: var(--text);
+}
+.stepVel {
+  cursor: ns-resize;
+  touch-action: none;
+}
+.stepVel[data-cur] {
+  background: oklch(0.3 0.01 265);
+}
+.stepVelBar {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 0;
+  background: var(--accent);
+  border-radius: 2px 2px 0 0;
+  pointer-events: none;
+}
+.sampleName[data-missing='true'] {
+  color: var(--record);
 }
 
 /* ---------- right sidebar ---------- */

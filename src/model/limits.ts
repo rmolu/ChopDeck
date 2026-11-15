@@ -20,6 +20,10 @@ export const TRACK_BPM_MIN = 40;
 export const TRACK_BPM_MAX = 250;
 export const MEMORY_WARN_FRACTION = 0.8;
 
+// ---- User drum samples (PLAN.md §9) ----
+export const SAMPLE_MAX_BYTES = 20 * 1024 * 1024;
+export const SAMPLE_MAX_SEC = 15;
+
 export type UploadProblem = 'library-full' | 'not-audio' | 'too-large' | 'too-long' | 'undecodable' | 'memory' | 'storage';
 
 /** All stored source files together (PLAN.md §9). */

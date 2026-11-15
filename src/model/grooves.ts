@@ -1,5 +1,4 @@
 // Grooves (rhythms) and kits (sounds). They are independent: picking one never changes the other.
-// Lists hold only what exists; more arrive in Milestone 10.
 import type { Note, PatternId } from './schema';
 
 export interface Groove {
@@ -17,28 +16,36 @@ export interface Kit {
   sounds: { soundId: string; sampleName: string }[];
 }
 
+/** Patterns from the prototype. Row order: Kick, Snare, Hi-hat, Perc, 808. */
 export const GROOVES: Groove[] = [
-  {
-    id: 'trap',
-    name: 'Trap',
-    bpmRange: '130–150',
-    rows: ['X......x..X.....', '........X.......', 'x.x.x.x.xxx.x.xX', '......o.......o.', 'X......x..X.....'],
-  },
+  { id: 'trap', name: 'Trap', bpmRange: '130–150', rows: ['X......x..X.....', '........X.......', 'x.x.x.x.xxx.x.xX', '......o.......o.', 'X......x..X.....'] },
+  { id: 'afro', name: 'Afrobeats', bpmRange: '100–115', rows: ['X.....x.X.....x.', '...x..x....x..x.', 'x.xxx.xxx.xxx.xx', '..o..o....o..o..', 'X.....x.........'] },
+  { id: 'jerk', name: 'Jerk', bpmRange: '140–160', rows: ['X..x...xX..x....', '....X.......X...', 'x.x.x.x.x.x.x.x.', '..x...x...x...xx', 'X..x....X..x....'] },
+  { id: 'boom', name: 'Boom Bap', bpmRange: '85–95', rows: ['X.......x.X.....', '....X.......X...', 'x.x.x.x.x.x.x.x.', '........o.....o.', 'X.........X.....'] },
+  { id: 'house', name: 'House', bpmRange: '120–128', rows: ['X...X...X...X...', '....X.......X...', '..x...x...x...x.', 'x.xx.x.xx.x.x.xx', 'X......x........'] },
 ];
 
+const kit = (id: string, name: string, prefix: string, names: string[]): Kit => ({
+  id,
+  name,
+  sounds: ['kick', 'snare', 'hat', 'perc', '808'].map((part, i) => ({ soundId: `${prefix}.${part}@1`, sampleName: names[i] })),
+});
+
+/** Every sound is generated inside the app (engine/drums/synth.ts). */
 export const KITS: Kit[] = [
-  {
-    id: 'trap-essentials',
-    name: 'Trap Essentials',
-    sounds: [
-      { soundId: 'trap.kick@1', sampleName: 'Kick Punchy' },
-      { soundId: 'trap.snare@1', sampleName: 'Snare Crack' },
-      { soundId: 'trap.hat@1', sampleName: 'Hat Tick' },
-      { soundId: 'trap.perc@1', sampleName: 'Rim Shot' },
-      { soundId: 'trap.808@1', sampleName: '808 Long' },
-    ],
-  },
+  kit('trap-essentials', 'Trap Essentials', 'trap', ['Kick Punchy', 'Snare Crack', 'Hat Tick', 'Rim Shot', '808 Long']),
+  kit('lagos-bounce', 'Lagos Bounce', 'afro', ['Kick Round', 'Rim Click', 'Shaker Hat', 'Conga Hi', '808 Short']),
+  kit('jerk-kit', 'Jerk Kit', 'jerk', ['Kick Hard', 'Clap Stack', 'Hat Tight', 'Snap Perc', '808 Slide']),
+  kit('dusty-90s', 'Dusty 90s', 'boom', ['Kick SP Dust', 'Snare Crate', 'Hat Swung', 'Tamb Vinyl', 'Sub Sine']),
+  kit('warehouse', 'Warehouse', 'house', ['Kick 909ish', 'Clap Room', 'Hat Open', 'Perc Wood', 'Bass Pluck']),
 ];
+
+/** "+ Add channel" adds these, in order (keys N and M). */
+export const EXTRA_CHANNELS = [
+  { id: 'ch-clap', name: 'Clap', soundId: 'extra.clap@1', sampleName: 'Clap Tight' },
+  { id: 'ch-openhat', name: 'Open hat', soundId: 'extra.openhat@1', sampleName: 'Open Hat' },
+];
+export const MAX_CHANNELS = 5 + EXTRA_CHANNELS.length;
 
 const VELOCITY: Record<string, number> = { X: 127, x: 96, o: 64 };
 

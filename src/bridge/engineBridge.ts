@@ -164,8 +164,8 @@ export function runAction(a: Action): void {
   }
 }
 
-// Development only: lets the engine be inspected from the browser console while testing.
-if (import.meta.env.DEV) (window as unknown as { __chopdeckEngine?: typeof engine }).__chopdeckEngine = engine;
+// Development only: lets the engine and the stores be inspected from the browser console while testing.
+if (import.meta.env.DEV) Object.assign(window, { __chopdeckEngine: engine, __chopdeckStore: projectStore, __chopdeckUi: uiStore });
 
 /** Where playback is right now, for drawing only. */
 export const playPosition = (): ReturnType<typeof engine.getPosition> => engine.getPosition();

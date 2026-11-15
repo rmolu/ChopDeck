@@ -1,10 +1,15 @@
 // Sketch workspace actions: the drum rack, pattern choice and feel controls.
 import * as engine from '../engine';
 import { GROOVES, KITS } from '../model/grooves';
-import { applyGroove, applyKit, clearPattern, deleteNote, editNotes, moveNote, setChannel, toggleStep, transpose } from '../model/patterns';
+import { checkUpload, SAMPLE_MAX_BYTES, SAMPLE_MAX_SEC, UPLOAD_MESSAGES } from '../model/limits';
+import { addChannel, applyGroove, applyKit, clearPattern, deleteNote, editNotes, moveNote, setChannel, setStepVelocity, swapSound, toggleStep, transpose } from '../model/patterns';
 import type { Channel, Note, PatternId, Project } from '../model/schema';
+import * as db from '../persistence/db';
+import { sha256Hex } from '../persistence/restore';
 import { projectStore } from '../store/projectStore';
 import { uiStore } from '../store/uiStore';
+import { pickFile } from './files';
+import { saver } from './session';
 
 const update = (change: (p: Project) => Project): void => projectStore.getState().update(change);
 
@@ -17,6 +22,64 @@ export function drumPress(channel: number, pitch?: number, holdSteps?: number): 
 
 export function toggleRackStep(channel: number, step: number): void {
   update((p) => editNotes(p, channel, (notes, ch) => toggleStep(notes, step, ch.root)));
+}
+
+/** Velocity view: click or drag on a step sets how hard it hits (call inside a gesture while dragging). */
+export function setRackVelocity(channel: number, step: number, vel: number): void {
+  update((p) => editNotes(p, channel, (notes, ch) => setStepVelocity(notes, step, vel, ch.root)));
+}
+
+export function addRackChannel(): void {
+  const before = projectStore.getState().project.channels.length;
+  update(addChannel);
+  const p = projectStore.getState().project;
+  if (p.channels.length > before) uiStore.getState().showToast(`${p.channels[before].name} channel added`);
+}
+
+/**
+ * Swap: choose your own one-shot for a channel. The file is saved in this browser (and in backups)
+ * BEFORE the project refers to it. One undo step; the kit can still be changed around it.
+ */
+export async function swapChannelSound(channel: number): Promise<void> {
+  const toast = uiStore.getState().showToast;
+  const ch = projectStore.getState().project.channels[channel];
+  if (!ch) return;
+  const file = await pickFile('.wav,.mp3,audio/*');
+  if (!file) return;
+  if (checkUpload(file, 0) === 'not-audio') return toast(UPLOAD_MESSAGES['not-audio'], 'record');
+  if (file.size > SAMPLE_MAX_BYTES) return toast('This file is too large. Drum samples can be up to 20 MB.', 'record');
+  void engine.resume();
+  const bytes = await file.arrayBuffer();
+  const hash = await sha256Hex(bytes);
+  const audioId = `audio-${hash.slice(0, 16)}`;
+  const already = engine.hasAudio(audioId);
+  if (!already) {
+    try {
+      const info = await engine.loadAudio(audioId, bytes.slice(0));
+      if (info.durationSec > SAMPLE_MAX_SEC) {
+        engine.releaseAudio(audioId);
+        return toast('This sound is too long. Drum samples can be up to 15 seconds.', 'record');
+      }
+    } catch (err) {
+      return toast(UPLOAD_MESSAGES[err instanceof engine.AudioLoadError && err.code === 'memory' ? 'memory' : 'undecodable'], 'record');
+    }
+  }
+  saver()?.audioWriteStarted();
+  let stored = true;
+  try {
+    await db.putAudio(audioId, { bytes, fileName: file.name, mime: file.type || 'application/octet-stream', sha256: hash, addedAt: Date.now() });
+  } catch {
+    stored = false;
+  }
+  saver()?.audioWriteFinished();
+  if (!stored) {
+    if (!already) engine.releaseAudio(audioId);
+    return toast(UPLOAD_MESSAGES.storage, 'record');
+  }
+  uiStore.setState((s) => ({ audioStatus: { ...s.audioStatus, [audioId]: 'ready' } }));
+  update((p) => swapSound(p, channel, audioId, file.name));
+  toast(`${file.name} loaded on ${ch.name}`);
+  drumPress(channel);
 }
 
 export function toggleMute(channel: number): void {

@@ -5,7 +5,7 @@
 //   - at most one note starts on a given step;
 //   - notes never overlap (a note ends where the next one starts, at the latest);
 //   - every note stays inside the bar (step 0–15, step + len ≤ 16).
-import { GROOVES, KITS, grooveNotes, grooveVelocities } from './grooves';
+import { EXTRA_CHANNELS, GROOVES, KITS, MAX_CHANNELS, grooveNotes, grooveVelocities } from './grooves';
 import { PATTERN_IDS, type Channel, type Note, type PatternId, type Project } from './schema';
 
 export const STEPS = 16;
@@ -47,7 +47,16 @@ export function toggleStep(notes: Note[], step: number, root: number, id: string
 
 export function setVelocity(notes: Note[], id: string, vel: number): Note[] {
   const v = clamp(Math.round(vel), 1, 127);
-  return notes.map((n) => (n.id === id && n.vel !== v ? { ...n, vel: v } : n));
+  if (!notes.some((n) => n.id === id && n.vel !== v)) return notes; // nothing changes: no undo step
+  return notes.map((n) => (n.id === id ? { ...n, vel: v } : n));
+}
+
+/** Velocity view: set the velocity of the note on this step, or add a note there if the step is empty. */
+export function setStepVelocity(notes: Note[], step: number, vel: number, root: number, id: string = newNoteId()): Note[] {
+  const v = clamp(Math.round(vel), 8, 127);
+  const existing = noteAt(notes, step);
+  if (existing) return setVelocity(notes, existing.id, v);
+  return place(notes, { id, step, len: 1, pitch: root, vel: v });
 }
 
 /** Piano-roll click on empty space. A note already starting there keeps its velocity and ID. */
@@ -157,6 +166,31 @@ export function applyKit(p: Project, kitId: string): Project {
       return { ...ch, sound: { kind: 'kit' as const, soundId: sound.soundId }, sampleName: sound.sampleName };
     }),
   };
+}
+
+/** "+ Add channel": Clap, then Open hat, up to seven channels. Empty patterns, One-shot. */
+export function addChannel(p: Project): Project {
+  if (p.channels.length >= MAX_CHANNELS) return p;
+  const extra = EXTRA_CHANNELS.find((x) => !p.channels.some((c) => c.id === x.id));
+  if (!extra) return p;
+  const channel: Channel = {
+    id: extra.id,
+    name: extra.name,
+    sound: { kind: 'kit', soundId: extra.soundId },
+    sampleName: extra.sampleName,
+    custom: false,
+    vol: 0.8,
+    mute: false,
+    root: 60,
+    play: 'oneshot',
+    patterns: { A: [], B: [], C: [], D: [] },
+  };
+  return { ...p, channels: [...p.channels, channel] };
+}
+
+/** Swap: a channel plays the user's own sample. Kits no longer change it. Notes are untouched. */
+export function swapSound(p: Project, channelIndex: number, audioId: string, fileName: string): Project {
+  return editChannel(p, channelIndex, (ch) => ({ ...ch, sound: { kind: 'user' as const, audioId }, sampleName: fileName, custom: true }));
 }
 
 export const hasAnyDrumNotes = (p: Project): boolean => p.channels.some((ch) => PATTERN_IDS.some((id) => ch.patterns[id].length > 0));

@@ -1,11 +1,11 @@
 import { memo, useEffect, useRef } from 'react';
-import { drumPress, setChannelVolume, setVariation, toggleMute, togglePianoRoll, toggleRackStep } from '../../bridge/sketch';
+import { addRackChannel, drumPress, setChannelVolume, setRackVelocity, setVariation, swapChannelSound, toggleMute, togglePianoRoll, toggleRackStep } from '../../bridge/sketch';
 import { onFrame } from '../../bridge/visualClock';
-import { GROOVES, KITS } from '../../model/grooves';
+import { GROOVES, KITS, MAX_CHANNELS } from '../../model/grooves';
 import { noteName, rackView } from '../../model/patterns';
 import { PATTERN_IDS } from '../../model/schema';
 import { projectStore, useProject } from '../../store/projectStore';
-import { useUi } from '../../store/uiStore';
+import { uiStore, useUi } from '../../store/uiStore';
 import { PianoRoll } from './PianoRoll';
 import styles from './Sketch.module.css';
 
@@ -63,6 +63,8 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
   const notes = useProject((s) => s.project.channels[index]?.patterns[s.project.variation]);
   const hits = useUi((s) => s.drumHits[index]);
   const rollOpen = useUi((s) => s.pianoRoll === index);
+  const velocityView = useUi((s) => s.rackView === 'velocity');
+  const missing = useUi((s) => (ch?.sound.kind === 'user' ? s.audioStatus[ch.sound.audioId] === 'missing' : false));
   const row = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -96,12 +98,15 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
         <span className={styles.keyChip}>{DRUM_KEY_LABELS[index]}</span>
         <span className={styles.nameText}>
           <span className={styles.channelName}>{ch.name}</span>
-          <span className={styles.sampleName} data-custom={ch.custom}>
-            {ch.sampleName}
+          <span className={styles.sampleName} data-custom={ch.custom} data-missing={missing}>
+            {missing ? 'Missing file · Swap to replace' : ch.sampleName}
           </span>
         </span>
       </button>
       <Volume index={index} vol={ch.vol} name={ch.name} />
+      <button className={styles.swap} aria-label={`Swap ${ch.name} for your own sample`} title="Replace with your own sample" onClick={() => void swapChannelSound(index)}>
+        Swap
+      </button>
       <button
         className={styles.rollButton}
         aria-label={`${ch.name} piano roll`}
@@ -119,6 +124,48 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
       <div className={styles.steps} data-muted={ch.mute} role="group" aria-label={`${ch.name} steps`}>
         {view.map((s, i) => {
           const on = s.vel > 0;
+          if (velocityView) {
+            // Click or drag up and down: how hard this step hits. An empty step gets a note.
+            const set = (e: React.PointerEvent<HTMLButtonElement>): void => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setRackVelocity(index, i, (1 - (e.clientY - r.top) / r.height) * 127);
+            };
+            return (
+              <button
+                key={i}
+                className={`${styles.step} ${styles.stepVel}`}
+                data-step={i}
+                data-on="false"
+                data-group={Math.floor(i / 4) % 2}
+                role="slider"
+                aria-label={`${ch.name} step ${i + 1} velocity`}
+                aria-valuemin={0}
+                aria-valuemax={127}
+                aria-valuenow={s.vel}
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return;
+                  e.preventDefault();
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  projectStore.getState().beginGesture();
+                  set(e);
+                }}
+                onPointerMove={(e) => {
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) set(e);
+                }}
+                onPointerUp={() => projectStore.getState().endGesture()}
+                onPointerCancel={() => projectStore.getState().endGesture()}
+                onKeyDown={(e) => {
+                  const d = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 8 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -8 : 0;
+                  if (!d || (!on && d < 0)) return;
+                  e.preventDefault();
+                  setRackVelocity(index, i, (on ? s.vel : 92) + d);
+                }}
+              >
+                <span className={styles.stepVelBar} style={{ height: `${(s.vel / 127) * 100}%` }} />
+                {s.covered && <span className={styles.tail} />}
+              </button>
+            );
+          }
           const label = on && s.pitch !== ch.root ? noteName(s.pitch!) : '';
           return (
             <button
@@ -156,6 +203,7 @@ export function DrumRack() {
   const variation = useProject((s) => s.project.variation);
   const groove = useProject((s) => GROOVES.find((g) => g.id === s.project.groove)?.name ?? 'Custom');
   const kit = useProject((s) => KITS.find((k) => k.id === s.project.kit)?.name ?? 'Custom');
+  const rackView = useUi((s) => s.rackView);
   const rack = useRef<HTMLDivElement>(null);
 
   // The white ring on the current step, the lit step number, and the flash on channels that hit.
@@ -195,12 +243,20 @@ export function DrumRack() {
               </button>
             ))}
           </div>
+          <div className={styles.seg} role="group" aria-label="Drum rack view">
+            {(['steps', 'velocity'] as const).map((v) => (
+              <button key={v} className={styles.segButton} aria-pressed={rackView === v} onClick={() => uiStore.setState({ rackView: v })}>
+                {v === 'steps' ? 'Steps' : 'Velocity'}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
       <div className={`${styles.channel} ${styles.rackHead}`} aria-hidden="true">
         <span />
         <span />
         <span className={styles.volLabel}>Vol</span>
+        <span />
         <span />
         <div className={styles.steps}>
           {Array.from({ length: 16 }, (_, i) => (
@@ -213,7 +269,16 @@ export function DrumRack() {
       {Array.from({ length: count }, (_, i) => (
         <ChannelRow key={i} index={i} />
       ))}
-      <div className={styles.rackFoot}>Click steps to toggle. The dot on the left mutes a channel. The keyboard icon opens a channel's piano roll for pitch.</div>
+      <div className={styles.rackFoot}>
+        <button className={styles.addChannel} disabled={count >= MAX_CHANNELS} title={count >= MAX_CHANNELS ? 'The rack is full (7 channels)' : 'Add Clap, then Open hat'} onClick={addRackChannel}>
+          + Add channel
+        </button>
+        <span>
+          {rackView === 'velocity'
+            ? 'Click or drag a step up and down to set how hard it hits.'
+            : "Click steps to toggle. Swap loads your own one-shot. The keyboard icon opens a channel's piano roll for pitch."}
+        </span>
+      </div>
     </section>
   );
 }

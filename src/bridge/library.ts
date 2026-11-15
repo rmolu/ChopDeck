@@ -11,6 +11,7 @@ import {
   type UploadProblem,
 } from '../model/limits';
 import type { Project, TrackMeta } from '../model/schema';
+import { referencedAudioIds } from '../model/validate';
 import * as db from '../persistence/db';
 import { sha256Hex } from '../persistence/restore';
 import { projectStore } from '../store/projectStore';
@@ -223,6 +224,16 @@ export async function decodeProjectAudio(): Promise<void> {
     if (token !== jobToken) return;
     await ensureDecoded(t);
   }
+  // Swapped-in drum samples.
+  for (const ch of p.channels) {
+    if (token !== jobToken) return;
+    if (ch.sound.kind !== 'user' || engine.hasAudio(ch.sound.audioId)) continue;
+    const { audioId } = ch.sound;
+    const record = await db.getAudio(audioId).catch(() => undefined);
+    const info = record ? await decode(audioId, record.bytes.slice(0)) : 'undecodable';
+    setStatus(audioId, typeof info === 'string' ? 'missing' : 'ready');
+    if (typeof info !== 'string') resync();
+  }
 }
 
 export async function selectTrack(trackId: string): Promise<void> {
@@ -281,7 +292,8 @@ async function doRemove(trackId: string): Promise<void> {
   peaksCache.delete(track.audioId);
   setStatus(track.audioId, null);
   try {
-    await db.deleteAudio(track.audioId);
+    // (Unless a drum channel was swapped to this very file.)
+    if (!referencedAudioIds(next).includes(track.audioId)) await db.deleteAudio(track.audioId);
   } catch {
     /* left behind; unreferenced audio is removed at the next startup */
   }
