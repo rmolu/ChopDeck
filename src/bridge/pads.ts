@@ -1,6 +1,7 @@
 // What pressing and releasing a pad does, in each workspace and mode.
 import * as engine from '../engine';
 import { capturePad, PAD_LABELS, padColor, trimPad } from '../model/pads';
+import type { Pad } from '../model/schema';
 import { projectStore } from '../store/projectStore';
 import { uiStore } from '../store/uiStore';
 import { formatSongTime } from '../ui/format';
@@ -77,4 +78,33 @@ export function trimPadEdge(i: number, edge: 'start' | 'end', t: number): void {
     const next = trimPad(pad, edge, t, track.durationSec);
     return next === pad ? p : { ...p, pads: p.pads.map((x, k) => (k === i ? next : x)) };
   });
+}
+
+/** Change settings of one pad (knobs, name, mode…). Each call is one undo step unless inside a gesture. */
+export function updatePad(i: number, patch: Partial<Omit<Pad, 'trackId'>>): void {
+  projectStore.getState().update((p) => {
+    const pad = p.pads[i];
+    if (!pad) return p;
+    const changed = (Object.keys(patch) as (keyof typeof patch)[]).some((k) => pad[k] !== patch[k]);
+    return changed ? { ...p, pads: p.pads.map((x, k) => (k === i ? { ...pad, ...patch } : x)) } : p;
+  });
+}
+
+/** Nudge an edge of a chop by `deltaSec` (the ‹ › buttons: ±10 ms). */
+export function nudgePadEdge(i: number, edge: 'start' | 'end', deltaSec: number): void {
+  const pad = projectStore.getState().project.pads[i];
+  if (pad) trimPadEdge(i, edge, pad[edge] + deltaSec);
+}
+
+export function clearPad(i: number): void {
+  const p = projectStore.getState().project;
+  if (!p.pads[i]) return;
+  engine.stopPads();
+  triggers.clear();
+  projectStore.getState().update((x) => ({ ...x, pads: x.pads.map((pad, k) => (k === i ? null : pad)) }));
+  uiStore.getState().showToast(`Pad ${PAD_LABELS[i]} cleared`, 'dim');
+}
+
+export function toggleOverlap(): void {
+  projectStore.getState().update((p) => ({ ...p, padOverlap: !p.padOverlap }));
 }

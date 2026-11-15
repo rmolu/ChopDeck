@@ -1,7 +1,7 @@
 // One place that turns a timed event into a real voice. The live sink and the offline
 // renderer both call this, so export uses exactly the same sound code as playback.
 import { MIN_FADE } from '../constants';
-import { semitoneRatio, velGain, volGain } from '../math';
+import { filterFreqs, semitoneRatio, velGain, volGain } from '../math';
 import type { EngineSnapshot, SnapshotPad, TimedEvent, Voice } from '../types';
 import { CLICK_HI, CLICK_LO, startClickVoice } from './click';
 import { startDrumVoice } from './drumVoice';
@@ -11,6 +11,18 @@ export interface VoiceEnv {
   ctx: BaseAudioContext;
   dest: AudioNode;
   getBuffer(id: string): AudioBuffer | undefined;
+  /** The reversed copy of a pad's region (built on first use). */
+  getReversed(pad: SnapshotPad): AudioBuffer | undefined;
+}
+
+/** The audio a pad plays: the song itself, or the reversed copy of its region. */
+export function padSource(env: VoiceEnv, pad: SnapshotPad): { buffer: AudioBuffer; offset: number } | null {
+  if (pad.reverse) {
+    const buffer = env.getReversed(pad);
+    return buffer ? { buffer, offset: 0 } : null;
+  }
+  const buffer = env.getBuffer(pad.audioId);
+  return buffer ? { buffer, offset: pad.start } : null;
 }
 
 /** Pad settings -> voice numbers (PLAN.md §6.5). */
@@ -18,10 +30,11 @@ export function padVoiceParams(
   pad: SnapshotPad,
   bpm: number,
   vel: number,
-): Omit<PadVoiceParams, 'time' | 'endTime' | 'cutTime'> {
+  sampleRate: number,
+): Omit<PadVoiceParams, 'time' | 'endTime' | 'cutTime' | 'offset'> {
   const sync = pad.sync && pad.trackBpm ? bpm / pad.trackBpm : 1;
   return {
-    offset: pad.start,
+    ...filterFreqs(pad.hp, pad.lp, sampleRate),
     duration: pad.end - pad.start,
     rate: semitoneRatio(pad.pitch) * sync,
     gain: volGain(pad.vol) * velGain(vel),
@@ -53,10 +66,11 @@ export function startVoiceForEvent(
   }
   if (e.kind === 'pad') {
     const pad = s.pads[e.pad];
-    const buffer = pad && env.getBuffer(pad.audioId);
-    if (!pad || !buffer) return null;
-    return startPadVoice(env.ctx, env.dest, buffer, {
-      ...padVoiceParams(pad, s.bpm, e.vel),
+    const source = pad && padSource(env, pad);
+    if (!pad || !source) return null;
+    return startPadVoice(env.ctx, env.dest, source.buffer, {
+      ...padVoiceParams(pad, s.bpm, e.vel, env.ctx.sampleRate),
+      offset: source.offset,
       time: start,
       endTime: end,
       cutTime: cut,

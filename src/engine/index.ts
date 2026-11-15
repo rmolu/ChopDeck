@@ -7,14 +7,15 @@ import { CUT_FADE, EXPORT_RATE, STOP_FADE } from './constants';
 import { buildMaster, type Master } from './context';
 import { generateSound, isGeneratedSound, SYNTH_RATE } from './drums/synth';
 import { createLiveSink, type LiveSink } from './liveSink';
-import { semitoneRatio, stepDur, velGain, volGain } from './math';
+import { filterFreqs, semitoneRatio, stepDur, velGain, volGain } from './math';
 import { renderSnapshot, trimmedLength } from './render';
+import { ensureReversed, pruneReversed } from './reverse';
 import { SongPlayer } from './songPlayer';
 import { loopSteps } from './timeline';
-import type { EngineSnapshot, Voice } from './types';
-import { padVoiceParams } from './voices/dispatch';
+import type { EngineSnapshot, SnapshotPad, Voice } from './types';
+import { padSource, padVoiceParams, type VoiceEnv } from './voices/dispatch';
 import { startDrumVoice } from './voices/drumVoice';
-import { startPadVoice } from './voices/padVoice';
+import { startPadVoice, type PadVoice } from './voices/padVoice';
 
 export type { EngineSnapshot, Note, PerfNote, SnapshotPad, SnapshotChannel } from './types';
 
@@ -38,6 +39,8 @@ let master: Master;
 let sink: LiveSink;
 let clock: Clock;
 let song: SongPlayer;
+let voiceEnv: VoiceEnv;
+let reverseTimer: ReturnType<typeof setTimeout> | undefined;
 let snapshot: EngineSnapshot = EMPTY;
 let interrupted = false;
 let hasRun = false;
@@ -45,10 +48,10 @@ const buffers = new BufferRegistry();
 
 let nextTriggerId = 1;
 const held = new Map<number, { voice: Voice; releaseSec: number; sustained: boolean }>();
-const livePadVoices = new Map<Voice, number>(); // voice -> pad index
+const livePadVoices = new Map<PadVoice, number>(); // voice -> pad index
 const liveDrumVoices = new Map<number, Voice>(); // channel -> voice
 /** The most recent live chop, so the screen can show where in the song it is playing. */
-let padPlay: { voice: Voice; pad: number; startedAt: number; offset: number; duration: number; rate: number; loops: boolean } | null = null;
+let padPlay: { voice: Voice; pad: number; startedAt: number; start: number; end: number; reverse: boolean; rate: number; loops: boolean } | null = null;
 
 export type Transport = 'idle' | 'song' | 'loop';
 
@@ -81,7 +84,13 @@ export async function init(): Promise<void> {
   if (ctx) return;
   ctx = new AudioContext({ latencyHint: 'interactive' });
   master = buildMaster(ctx);
-  const env = { ctx, dest: master.input, getBuffer: (id: string) => buffers.get(id) };
+  const env = {
+    ctx,
+    dest: master.input,
+    getBuffer: (id: string) => buffers.get(id),
+    getReversed: (pad: SnapshotPad) => ensureReversed(buffers, pad),
+  };
+  voiceEnv = env;
   sink = createLiveSink(env, () => snapshot);
   const audio = ctx;
   clock = new Clock({
@@ -200,6 +209,22 @@ export function memoryUsage(): { usedBytes: number; budgetBytes: number } {
 
 export function sync(s: EngineSnapshot): void {
   snapshot = s;
+  if (!ctx) return;
+  // Filter knobs act on chops that are already sounding (10 ms glide).
+  for (const [voice, index] of livePadVoices) {
+    const pad = s.pads[index];
+    if (pad) {
+      const f = filterFreqs(pad.hp, pad.lp, ctx.sampleRate);
+      voice.setFilters(f.hpHz, f.lpHz);
+    }
+  }
+  // Reversed copies: built shortly after the last change (so not on every step of a drag),
+  // and dropped as soon as no pad needs them.
+  clearTimeout(reverseTimer);
+  reverseTimer = setTimeout(() => {
+    pruneReversed(buffers, snapshot.pads);
+    for (const pad of snapshot.pads) if (pad?.reverse && pad.ready) ensureReversed(buffers, pad);
+  }, 150);
 }
 
 // ---------- live triggers ----------
@@ -208,18 +233,18 @@ export function padDown(i: number): number {
   const id = nextTriggerId++;
   if (!ctx) return id;
   const pad = snapshot.pads[i];
-  const buffer = pad?.ready ? buffers.get(pad.audioId) : undefined;
-  if (!pad || !buffer) return id;
+  const source = pad?.ready ? padSource(voiceEnv, pad) : null;
+  if (!pad || !source) return id;
   const now = ctx.currentTime;
   // Overlap off: a new pad cuts every other pad. The same pad always restarts.
   for (const [voice, index] of livePadVoices) {
     if (!snapshot.padOverlap || index === i) voice.release(now, CUT_FADE);
   }
   if (!snapshot.padOverlap) sink.releaseKind('pad', CUT_FADE);
-  const params = padVoiceParams(pad, snapshot.bpm, LIVE_VELOCITY);
-  const voice = startPadVoice(ctx, master.input, buffer, { ...params, time: now, endTime: null, cutTime: null });
+  const params = padVoiceParams(pad, snapshot.bpm, LIVE_VELOCITY, ctx.sampleRate);
+  const voice = startPadVoice(ctx, master.input, source.buffer, { ...params, offset: source.offset, time: now, endTime: null, cutTime: null });
   livePadVoices.set(voice, i);
-  padPlay = { voice, pad: i, startedAt: now, offset: pad.start, duration: pad.end - pad.start, rate: params.rate, loops: pad.mode === 'loop' };
+  padPlay = { voice, pad: i, startedAt: now, start: pad.start, end: pad.end, reverse: pad.reverse, rate: params.rate, loops: pad.mode === 'loop' };
   held.set(id, { voice, releaseSec: params.releaseSec, sustained: pad.mode !== 'oneshot' });
   voice.onended = () => {
     livePadVoices.delete(voice);
@@ -327,9 +352,11 @@ export function getPosition(): {
   if (!ctx) return { transport: 'idle', step: 0, songSec: 0, padPlayhead: null };
   let padPlayhead: { pad: number; sec: number } | null = null;
   if (padPlay && !padPlay.voice.ended) {
+    const duration = padPlay.end - padPlay.start;
     let into = (ctx.currentTime - padPlay.startedAt) * padPlay.rate;
-    if (padPlay.loops && padPlay.duration > 0) into %= padPlay.duration;
-    padPlayhead = { pad: padPlay.pad, sec: padPlay.offset + Math.min(into, padPlay.duration) };
+    if (padPlay.loops && duration > 0) into %= duration;
+    into = Math.min(into, duration);
+    padPlayhead = { pad: padPlay.pad, sec: padPlay.reverse ? padPlay.end - into : padPlay.start + into };
   }
   return { transport: currentTransport(), step: clock.running ? clock.positionStep() : 0, songSec: song.position(), padPlayhead };
 }
@@ -337,7 +364,7 @@ export function getPosition(): {
 // ---------- export ----------
 /** Exactly what the loop plays (no metronome), rendered `loops` times plus up to 2 s of ring-out. 48 kHz. */
 export async function renderPreview(opts: { loops: number }): Promise<AudioBuffer> {
-  const buffer = await renderSnapshot(snapshot, (id) => buffers.get(id), { loops: opts.loops, tailSec: 2 });
+  const buffer = await renderSnapshot(snapshot, (id) => buffers.get(id), { loops: opts.loops, tailSec: 2 }, (pad) => ensureReversed(buffers, pad));
   const loopSec = opts.loops * loopSteps(snapshot) * stepDur(snapshot.bpm);
   const keep = trimmedLength(buffer, loopSec);
   if (keep === buffer.length) return buffer;

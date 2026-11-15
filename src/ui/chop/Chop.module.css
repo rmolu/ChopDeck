@@ -623,3 +623,203 @@ select.chip {
   height: 4px;
   border-radius: 2px;
 }
+
+/* ---------- chop editor ---------- */
+.editor {
+  flex: none;
+  height: 146px;
+  border-radius: var(--r-card);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  display: flex;
+}
+.editorEmpty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.editorEmptyKey {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed oklch(0.4 0.01 265);
+}
+.editorGrid {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 256px minmax(0, 1fr) 216px;
+}
+.editorInfo {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-right: 1px solid var(--border);
+  min-width: 0;
+}
+.editorTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.editorKey {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: oklch(0.2 0.02 265);
+}
+.nameInput {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 2px 0;
+  user-select: text;
+}
+.nameInput:focus,
+.nameInput:focus-visible {
+  outline: none;
+  border-bottom-color: oklch(0.4 0.01 265);
+}
+.nameInput:focus-visible {
+  border-bottom-color: var(--accent);
+}
+.editorSource {
+  font-size: 11px;
+  color: var(--status-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+.field {
+  display: grid;
+  grid-template-columns: 50px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+}
+.fieldLabel {
+  font-size: 11px;
+  color: var(--status-text);
+}
+.fieldValue {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.nudges {
+  display: flex;
+  gap: 2px;
+}
+.nudge {
+  width: 22px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--raised);
+  color: oklch(0.8 0.01 265);
+}
+.knobs {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 0 10px;
+  min-width: 0;
+}
+.playback {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  border-left: 1px solid var(--border);
+}
+.playbackTitle {
+  font-size: 10px;
+  color: var(--status-text);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 2px;
+  border-radius: var(--r-segment);
+  background: var(--bg);
+}
+.mode {
+  height: 24px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.mode[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--text);
+}
+.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: oklch(0.8 0.01 265);
+  border-radius: var(--r-chip);
+}
+.toggleTrack {
+  width: 26px;
+  height: 15px;
+  border-radius: 8px;
+  background: var(--line);
+  position: relative;
+  flex: none;
+}
+.toggleTrack[data-on='true'] {
+  background: var(--accent);
+}
+.toggleDot {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: white;
+}
+.toggleTrack[data-on='true'] .toggleDot {
+  left: 13px;
+}
+.clearPad {
+  margin-top: auto;
+  font-size: 11px;
+  color: var(--status-text);
+  text-align: left;
+  align-self: flex-start;
+}
+.clearPad:hover {
+  color: var(--record);
+}

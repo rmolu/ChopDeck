@@ -4,7 +4,7 @@ import { EXPORT_RATE } from '../constants';
 import { buildMaster } from '../context';
 import { stepDur } from '../math';
 import { loopSteps } from '../timeline';
-import type { EngineSnapshot } from '../types';
+import type { EngineSnapshot, SnapshotPad } from '../types';
 import { startVoiceForEvent } from '../voices/dispatch';
 import { collectEvents } from './events';
 
@@ -22,13 +22,14 @@ export async function renderSnapshot(
   s: EngineSnapshot,
   getBuffer: (id: string) => AudioBuffer | undefined,
   opts: RenderOptions,
+  getReversed: (pad: SnapshotPad) => AudioBuffer | undefined = () => undefined,
 ): Promise<AudioBuffer> {
   const sampleRate = opts.sampleRate ?? EXPORT_RATE;
   const windows = opts.loops * loopSteps(s);
   const seconds = windows * stepDur(s.bpm) + opts.tailSec;
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
   const master = buildMaster(ctx, { limiter: opts.limiter ?? true });
-  const env = { ctx, dest: master.input, getBuffer };
+  const env = { ctx, dest: master.input, getBuffer, getReversed };
   for (const ev of collectEvents(s, windows, { includePerformance: opts.includePerformance ?? true })) {
     startVoiceForEvent(env, s, ev.event, ev.start, ev.end, ev.cut);
   }

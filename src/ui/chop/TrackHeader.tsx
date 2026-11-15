@@ -3,6 +3,8 @@ import { MUSICAL_KEYS, TRACK_BPM_MAX, TRACK_BPM_MIN } from '../../model/limits';
 import type { TrackMeta } from '../../model/schema';
 import { useProject } from '../../store/projectStore';
 import { uiStore, useUi } from '../../store/uiStore';
+import { toggleOverlap } from '../../bridge/pads';
+import { Toggle } from './ChopEditor';
 import styles from './Chop.module.css';
 import { formatClock } from './viewMath';
 
@@ -96,6 +98,7 @@ export function TrackHeader({ track }: { track: TrackMeta }) {
 
 function ModeSwitch() {
   const mode = useUi((s) => s.chopMode);
+  const overlap = useProject((s) => s.project.padOverlap);
   const set = (chopMode: 'capture' | 'perform') => () => uiStore.setState({ chopMode });
   return (
     <div className={styles.headerRight}>
@@ -104,6 +107,7 @@ function ModeSwitch() {
           ? 'Play the track and press A S D F J K L ; to drop a cue on that pad.'
           : 'Press a pad key to play its chop from the cue point.'}
       </span>
+      <Toggle label="Overlap" on={overlap} onToggle={toggleOverlap} />
       <div className={styles.modeSwitch} role="group" aria-label="Pad mode (M)">
         <button className={`${styles.modeButton} ${styles.modeCapture}`} aria-pressed={mode === 'capture'} onClick={set('capture')}>
           Capture

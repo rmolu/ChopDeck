@@ -18,3 +18,38 @@ export const swingOffset = (step: number, swing: number): number =>
 
 /** Semitones to playback-speed ratio. */
 export const semitoneRatio = (semitones: number): number => Math.pow(2, semitones / 12);
+
+// ---- Pad filters (PLAN.md §6.5) ----
+export const FILTER_Q = 0.707; // fixed, no resonance
+
+/** Knob position (0–1) to Hz. */
+export const knobToHz = (v: number): number => 20 * Math.pow(1000, v);
+
+/**
+ * High-pass and low-pass frequencies for a pad. The filters are always in the chain, so "Off"
+ * is just a frequency outside what can be heard. High-pass can never pass the low-pass.
+ */
+export function filterFreqs(hp: number, lp: number, sampleRate: number): { hpHz: number; lpHz: number } {
+  const top = Math.min(20000, sampleRate * 0.45);
+  const clampHz = (hz: number): number => Math.min(top, Math.max(20, hz));
+  const lpHz = lp >= 0.99 ? sampleRate * 0.49 : clampHz(knobToHz(lp));
+  const hpHz = hp <= 0.01 ? 10 : Math.min(clampHz(knobToHz(hp)), lpHz);
+  return { hpHz, lpHz };
+}
+
+/**
+ * When, and how fast, a pad voice fades out: whichever comes first of the note being let go
+ * (gate/loop only; one-shots ignore key-up and note length) and another pad cutting it.
+ */
+export function padReleasePlan(
+  mode: 'oneshot' | 'gate' | 'loop',
+  endTime: number | null,
+  cutTime: number | null,
+  releaseSec: number,
+  cutFadeSec: number,
+): { at: number; fade: number } | null {
+  let plan: { at: number; fade: number } | null = null;
+  if (mode !== 'oneshot' && endTime !== null) plan = { at: endTime, fade: releaseSec };
+  if (cutTime !== null && (plan === null || cutTime < plan.at)) plan = { at: cutTime, fade: cutFadeSec };
+  return plan;
+}

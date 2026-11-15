@@ -1,6 +1,8 @@
-// Pad (chop) voice — basic version for Milestone 0: region, speed, volume, attack,
-// one-shot / gate / loop. Filters and reverse arrive with the chop editor (Milestone 4).
+// Pad (chop) voice (PLAN.md §6.5). Used by live playback AND offline export.
+// source -> high-pass -> low-pass -> envelope gain -> output. The filters are always in the chain
+// (never switched in or out), so there are no clicks and live and export sound identical.
 import { CUT_FADE, MIN_FADE } from '../constants';
+import { FILTER_Q, padReleasePlan } from '../math';
 import type { Voice } from '../types';
 import { makeVoice } from './voice';
 
@@ -12,23 +14,33 @@ export interface PadVoiceParams {
   gain: number;
   attack: number; // seconds
   releaseSec: number;
+  hpHz: number;
+  lpHz: number;
   mode: 'oneshot' | 'gate' | 'loop';
   /** gate/loop: when the note is let go (known in advance for sequenced notes). */
   endTime: number | null;
   cutTime: number | null;
 }
 
-export function startPadVoice(
-  ctx: BaseAudioContext,
-  dest: AudioNode,
-  buffer: AudioBuffer,
-  p: PadVoiceParams,
-): Voice {
+export interface PadVoice extends Voice {
+  /** Live knob changes glide with a 10 ms time constant. */
+  setFilters(hpHz: number, lpHz: number): void;
+}
+
+export function startPadVoice(ctx: BaseAudioContext, dest: AudioNode, buffer: AudioBuffer, p: PadVoiceParams): PadVoice {
   const src = ctx.createBufferSource();
   src.buffer = buffer;
   src.playbackRate.value = p.rate;
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = p.hpHz;
+  hp.Q.value = FILTER_Q;
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = p.lpHz;
+  lp.Q.value = FILTER_Q;
   const gain = ctx.createGain();
-  src.connect(gain).connect(dest);
+  src.connect(hp).connect(lp).connect(gain).connect(dest);
 
   const offset = Math.min(Math.max(0, p.offset), buffer.duration);
   const duration = Math.max(0.001, Math.min(p.duration, buffer.duration - offset));
@@ -52,19 +64,19 @@ export function startPadVoice(
     gain.gain.linearRampToValueAtTime(0, naturalEnd);
   }
 
-  const voice = makeVoice(ctx, src, gain, p.time);
+  const base = makeVoice(ctx, src, gain, p.time);
+  const voice = base as PadVoice;
+  voice.setFilters = (hpHz, lpHz) => {
+    if (voice.ended) return;
+    hp.frequency.setTargetAtTime(hpHz, ctx.currentTime, 0.01);
+    lp.frequency.setTargetAtTime(lpHz, ctx.currentTime, 0.01);
+  };
+  src.addEventListener('ended', () => {
+    hp.disconnect();
+    lp.disconnect();
+  });
 
-  // Whichever comes first: the note being let go, or another pad cutting it.
-  let at: number | null = null;
-  let fade = 0;
-  if (p.mode !== 'oneshot' && p.endTime !== null) {
-    at = p.endTime;
-    fade = p.releaseSec;
-  }
-  if (p.cutTime !== null && (at === null || p.cutTime < at)) {
-    at = p.cutTime;
-    fade = CUT_FADE;
-  }
-  if (at !== null) voice.release(Math.max(at, p.time), fade);
+  const plan = padReleasePlan(p.mode, p.endTime, p.cutTime, p.releaseSec, CUT_FADE);
+  if (plan) voice.release(Math.max(plan.at, p.time), plan.fade);
   return voice;
 }

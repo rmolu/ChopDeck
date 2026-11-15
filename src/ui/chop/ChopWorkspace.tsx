@@ -1,5 +1,6 @@
 import { useProject } from '../../store/projectStore';
 import styles from './Chop.module.css';
+import { ChopEditor } from './ChopEditor';
 import { Library } from './Library';
 import { PadRow } from './PadRow';
 import { TrackHeader } from './TrackHeader';
@@ -15,6 +16,7 @@ export function ChopWorkspace() {
           <>
             <TrackHeader track={track} />
             <Waveforms key={track.audioId} track={track} />
+            <ChopEditor />
             <PadRow />
           </>
         ) : (
