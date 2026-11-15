@@ -1,0 +1,414 @@
+.grid {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+}
+
+/* ---------- library ---------- */
+.sidebar {
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.sidebarHead {
+  padding: 14px 14px 10px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.sidebarTitle {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: oklch(0.62 0.01 265);
+  font-weight: 600;
+}
+.count {
+  font-size: 11px;
+  color: var(--dim);
+  font-family: var(--font-mono);
+}
+.drop {
+  margin: 0 12px 10px;
+  padding: 14px;
+  border: 1px dashed oklch(0.36 0.01 265);
+  border-radius: var(--r-card);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: oklch(0.175 0.006 265);
+  text-align: left;
+}
+.drop[data-over='true'] {
+  border-color: var(--accent);
+  background: oklch(0.82 0.14 78 / 0.08);
+}
+.drop:disabled {
+  cursor: default;
+}
+.dropTitle {
+  font-size: 13px;
+  font-weight: 500;
+}
+.dropHint {
+  font-size: 11px;
+  color: oklch(0.6 0.01 265);
+}
+.progress {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.progressTop {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+.progressName {
+  color: oklch(0.8 0.01 265);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.progressPct {
+  font-family: var(--font-mono);
+  color: var(--accent);
+}
+.progressTrack {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.progressFill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width 0.2s;
+}
+.error {
+  margin: 0 14px 10px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--record);
+}
+.tracks {
+  flex: 1;
+  overflow: auto;
+  padding: 0 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.track {
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: none;
+  color: oklch(0.85 0.008 265);
+}
+.track[aria-current='true'] {
+  background: var(--raised);
+  color: var(--text);
+}
+.track:focus-visible {
+  outline-offset: -2px;
+}
+.trackTop {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.trackTitle {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trackDur {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--dim);
+}
+.trackMeta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--status-text);
+}
+.trackMeta span:first-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.trackMeta span:last-child {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+.trackChips {
+  display: flex;
+  gap: 3px;
+  min-height: 4px;
+}
+.sidebarFoot {
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--status-text);
+  display: flex;
+  justify-content: space-between;
+}
+.sidebarFoot span:last-child {
+  font-family: var(--font-mono);
+  color: oklch(0.8 0.01 265);
+}
+
+/* ---------- main column ---------- */
+.main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.emptyTitle {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+}
+.headerLeft {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.titleRow {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.title {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.artist {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: oklch(0.75 0.01 265);
+}
+.chip {
+  padding: 2px 6px;
+  border-radius: var(--r-chip);
+  background: var(--raised);
+  font: inherit;
+  color: inherit;
+  line-height: inherit;
+  white-space: nowrap;
+}
+button.chip:hover:not(:disabled),
+select.chip:hover {
+  color: var(--text);
+}
+button.chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.chipInput {
+  width: 58px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--r-chip);
+  background: var(--bg);
+  outline: 1px solid var(--accent);
+  font: inherit;
+  color: var(--text);
+  user-select: text;
+}
+select.chip {
+  border: 0;
+  appearance: none;
+  cursor: pointer;
+  padding-right: 6px;
+}
+.chipSync {
+  color: var(--accent);
+  background: oklch(0.82 0.14 78 / 0.12);
+}
+
+/* ---------- overview strip ---------- */
+.overview {
+  position: relative;
+  height: 46px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: none;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ovWindow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: oklch(1 0 0 / 0.06);
+  border-left: 1px solid oklch(1 0 0 / 0.3);
+  border-right: 1px solid oklch(1 0 0 / 0.3);
+  pointer-events: none;
+}
+.ovPlayhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: white;
+  pointer-events: none;
+}
+
+/* ---------- main waveform ---------- */
+.wave {
+  flex: 1;
+  min-height: 160px;
+  position: relative;
+  border-radius: var(--r-card);
+  background: var(--well);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.ruler {
+  height: 22px;
+  flex: none;
+  position: relative;
+  border-bottom: 1px solid oklch(0.22 0.006 265);
+}
+.tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid oklch(0.3 0.008 265);
+  padding-left: 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--dim);
+  display: flex;
+  align-items: center;
+}
+.waveArea {
+  flex: 1;
+  position: relative;
+  cursor: text;
+  touch-action: none;
+}
+.midline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: oklch(0.22 0.006 265);
+}
+.playhead {
+  position: absolute;
+  top: -22px;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: white;
+  box-shadow: 0 0 10px oklch(1 0 0 / 0.45);
+  pointer-events: none;
+}
+.playhead::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -4px;
+  width: 10px;
+  height: 7px;
+  background: white;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.zoom {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-segment);
+  background: oklch(0.2 0.007 265 / 0.92);
+  border: 1px solid var(--line);
+}
+.zoomButton {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+}
+.zoomButton[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--text);
+}
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--dim);
+  pointer-events: none;
+}

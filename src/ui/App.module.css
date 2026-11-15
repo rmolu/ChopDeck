@@ -15,6 +15,11 @@
   display: grid;
   place-items: center;
 }
+.chop {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
 .placeholder {
   text-align: center;
   color: var(--dim);

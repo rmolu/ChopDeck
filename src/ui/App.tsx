@@ -4,10 +4,10 @@ import styles from './App.module.css';
 import { isTestedBrowser } from './browserSupport';
 import { StatusBar, Toast } from './chrome/StatusBar';
 import { TopBar } from './chrome/TopBar';
+import { ChopWorkspace } from './chop/ChopWorkspace';
 
 // Empty frames for now: each workspace is built in its own milestone.
-const FRAMES: Record<Workspace, { title: string; note: string }> = {
-  chop: { title: 'Chop', note: 'Upload, waveform and pads arrive in Milestones 2–4.' },
+const FRAMES: Record<Exclude<Workspace, 'chop'>, { title: string; note: string }> = {
   sketch: { title: 'Sketch', note: 'The drum rack, piano roll and recording arrive in Milestones 6–8.' },
   export: { title: 'Export', note: 'The audio + MIDI package arrives in Milestone 9.' },
 };
@@ -15,7 +15,6 @@ const FRAMES: Record<Workspace, { title: string; note: string }> = {
 export function App() {
   const workspace = useUi((s) => s.workspace);
   const [notice, setNotice] = useState(() => !isTestedBrowser(navigator.userAgent));
-  const frame = FRAMES[workspace];
   return (
     <div className={styles.root}>
       {notice && (
@@ -27,12 +26,18 @@ export function App() {
         </div>
       )}
       <TopBar />
-      <main className={styles.workspace} role="tabpanel" aria-label={`${frame.title} workspace`}>
-        <div className={styles.placeholder}>
-          <div className={styles.placeholderTitle}>{frame.title}</div>
-          {frame.note}
-        </div>
-      </main>
+      {workspace === 'chop' ? (
+        <main className={styles.chop} role="tabpanel" aria-label="Chop workspace">
+          <ChopWorkspace />
+        </main>
+      ) : (
+        <main className={styles.workspace} role="tabpanel" aria-label={`${FRAMES[workspace].title} workspace`}>
+          <div className={styles.placeholder}>
+            <div className={styles.placeholderTitle}>{FRAMES[workspace].title}</div>
+            {FRAMES[workspace].note}
+          </div>
+        </main>
+      )}
       <StatusBar />
       <Toast />
     </div>

@@ -16,6 +16,13 @@ export interface UiState {
   selection: { kind: 'roll' | 'perf'; id: string } | null;
   sound: { sampleRate: number; state: 'locked' | 'running' | 'interrupted' };
   toast: { id: number; text: string; tone: ToastTone } | null;
+  /** Waveform zoom: seconds visible in the main waveform. */
+  zoom: 12 | 24 | 48;
+  /** A song being read, decoded and analysed. */
+  upload: { name: string; percent: number; stage: string } | null;
+  uploadError: string | null;
+  /** Goes up whenever new waveform data is ready, so views redraw. */
+  peaksVersion: number;
 
   setWorkspace(ws: Workspace): void;
   toggleChopMode(): void;
@@ -34,6 +41,10 @@ export const uiStore = createStore<UiState>()((set) => ({
   selection: null,
   sound: { sampleRate: 0, state: 'locked' },
   toast: null,
+  zoom: 24,
+  upload: null,
+  uploadError: null,
+  peaksVersion: 0,
 
   setWorkspace: (workspace) => set({ workspace }),
   toggleChopMode: () => set((s) => ({ chopMode: s.chopMode === 'capture' ? 'perform' : 'capture' })),

@@ -2,7 +2,7 @@
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import { defaultProject } from '../model/defaults';
-import { clampBpm, cleanProjectName } from '../model/limits';
+import { clampBpm, clampTrackBpm, cleanProjectName } from '../model/limits';
 import type { Project } from '../model/schema';
 import { emptyHistory, record, redo, undo, type History } from './history';
 
@@ -17,6 +17,8 @@ export interface ProjectState {
 
   /** Change the project. Outside a gesture each call is one undo step. */
   update(change: (p: Project) => Project): void;
+  /** Change the project without an undo step (e.g. choosing which song is shown). */
+  updateSilently(change: (p: Project) => Project): void;
   beginGesture(): void;
   endGesture(): void;
   undo(): boolean;
@@ -28,6 +30,8 @@ export interface ProjectState {
   setName(name: string): boolean;
   toggleLoop(): void;
   toggleMetronome(): void;
+  setTrackBpm(trackId: string, bpm: number): void;
+  setTrackKey(trackId: string, key: string | null): void;
 }
 
 export const createProjectStore = (initial: Project = defaultProject()) =>
@@ -49,6 +53,11 @@ export const createProjectStore = (initial: Project = defaultProject()) =>
         history: skipRecord ? s.history : record(s.history, s.project),
         gestureRecorded: s.gesture ? true : s.gestureRecorded,
       });
+    },
+    updateSilently(change) {
+      const s = get();
+      const next = change(s.project);
+      if (next !== s.project) set({ project: next, rev: s.rev + 1 });
     },
     beginGesture: () => set({ gesture: true, gestureRecorded: false }),
     endGesture: () => set({ gesture: false, gestureRecorded: false }),
@@ -83,6 +92,21 @@ export const createProjectStore = (initial: Project = defaultProject()) =>
     },
     toggleLoop: () => get().update((p) => ({ ...p, loop: !p.loop })),
     toggleMetronome: () => get().update((p) => ({ ...p, metronome: !p.metronome })),
+    setTrackBpm(trackId, bpm) {
+      const value = clampTrackBpm(bpm);
+      get().update((p) => {
+        const t = p.tracks.find((x) => x.id === trackId);
+        if (!t || (t.bpm === value && t.bpmSource === 'manual')) return p;
+        return { ...p, tracks: p.tracks.map((x) => (x.id === trackId ? { ...x, bpm: value, bpmSource: 'manual' as const } : x)) };
+      });
+    },
+    setTrackKey(trackId, key) {
+      get().update((p) => {
+        const t = p.tracks.find((x) => x.id === trackId);
+        if (!t || t.key === key) return p;
+        return { ...p, tracks: p.tracks.map((x) => (x.id === trackId ? { ...x, key } : x)) };
+      });
+    },
   }));
 
 export const projectStore = createProjectStore();

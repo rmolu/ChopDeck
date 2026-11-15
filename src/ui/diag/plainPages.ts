@@ -50,7 +50,8 @@ async function testPage(): Promise<void> {
       chopBtn.disabled = false;
       fileInfo.textContent = `${file.name} — ${info.durationSec.toFixed(1)} s, ${info.sampleRate} Hz. Press A to play the first two seconds.`;
     } catch (err) {
-      fileInfo.textContent = err instanceof Error ? err.message : 'This file could not be read as audio.';
+      fileInfo.textContent = 'This file could not be read as audio. Try a WAV or MP3 file.';
+      void err;
     }
     fileInput.blur();
   });

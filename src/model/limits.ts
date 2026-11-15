@@ -11,3 +11,58 @@ export function cleanProjectName(raw: string): string | null {
   const name = raw.replace(/\s+/g, ' ').trim().slice(0, PROJECT_NAME_MAX);
   return name.length > 0 ? name : null;
 }
+
+// ---- Songs (PLAN.md §9) ----
+export const SONG_MAX_BYTES = 150 * 1024 * 1024;
+export const SONG_MAX_SEC = 12 * 60;
+export const MAX_TRACKS = 24;
+export const TRACK_BPM_MIN = 40;
+export const TRACK_BPM_MAX = 250;
+export const MEMORY_WARN_FRACTION = 0.8;
+
+export type UploadProblem = 'library-full' | 'not-audio' | 'too-large' | 'too-long' | 'undecodable' | 'memory';
+
+export const UPLOAD_MESSAGES: Record<UploadProblem, string> = {
+  'library-full': 'The library is full (24 songs). Remove a song first.',
+  'not-audio': 'ChopDeck cannot open this kind of file. Use an MP3 or WAV.',
+  'too-large': 'This file is too large. Songs can be up to 150 MB.',
+  'too-long': 'This song is too long. Songs can be up to 12 minutes.',
+  undecodable: 'This file could not be read as audio. Try a different MP3 or WAV.',
+  memory: 'Not enough memory. Remove a song or clear pads using other songs.',
+};
+
+const AUDIO_EXTENSIONS = ['mp3', 'wav', 'wave', 'm4a', 'aac', 'ogg', 'flac', 'aif', 'aiff'];
+
+/** Checks that can be made before reading the file. Null = fine so far. */
+export function checkUpload(file: { name: string; type: string; size: number }, trackCount: number): UploadProblem | null {
+  if (trackCount >= MAX_TRACKS) return 'library-full';
+  const ext = file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase() : '';
+  const looksAudio = file.type.startsWith('audio/') || AUDIO_EXTENSIONS.includes(ext);
+  if (!looksAudio) return 'not-audio';
+  if (file.size > SONG_MAX_BYTES) return 'too-large';
+  return null;
+}
+
+export const checkDuration = (durationSec: number): UploadProblem | null => (durationSec > SONG_MAX_SEC ? 'too-long' : null);
+
+export const clampTrackBpm = (bpm: number): number => Math.min(TRACK_BPM_MAX, Math.max(TRACK_BPM_MIN, Math.round(bpm * 10) / 10));
+
+/** "My_Song-final.mp3" -> "My Song final" */
+export function titleFromFileName(fileName: string): string {
+  const base = fileName.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return (base || 'Untitled song').slice(0, 80);
+}
+
+/** Songs that must stay decoded: the current one and every one used by a pad. */
+export function audioToKeep(p: {
+  currentTrackId: string | null;
+  tracks: { id: string; audioId: string }[];
+  pads: ({ trackId: string } | null)[];
+}): Set<string> {
+  const trackIds = new Set<string>();
+  if (p.currentTrackId) trackIds.add(p.currentTrackId);
+  for (const pad of p.pads) if (pad) trackIds.add(pad.trackId);
+  return new Set(p.tracks.filter((t) => trackIds.has(t.id)).map((t) => t.audioId));
+}
+
+export const MUSICAL_KEYS: string[] = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'].flatMap((k) => [k, `${k}m`]);

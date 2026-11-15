@@ -1,0 +1,94 @@
+import { useState } from 'react';
+import { MUSICAL_KEYS, TRACK_BPM_MAX, TRACK_BPM_MIN } from '../../model/limits';
+import type { TrackMeta } from '../../model/schema';
+import { useProject } from '../../store/projectStore';
+import { uiStore } from '../../store/uiStore';
+import styles from './Chop.module.css';
+import { formatClock } from './viewMath';
+
+/** The song's tempo: click to type a new one; ½ and ×2 fix the usual detection mistakes. */
+function BpmChip({ track }: { track: TrackMeta }) {
+  const setTrackBpm = useProject((s) => s.setTrackBpm);
+  const [draft, setDraft] = useState<string | null>(null);
+  const bpm = track.bpm;
+
+  const commit = (): void => {
+    const value = Number(draft);
+    if (draft !== null && draft.trim() !== '' && Number.isFinite(value) && value >= TRACK_BPM_MIN && value <= TRACK_BPM_MAX) {
+      setTrackBpm(track.id, value);
+    } else if (draft !== null && draft.trim() !== '') {
+      uiStore.getState().showToast(`Song BPM must be between ${TRACK_BPM_MIN} and ${TRACK_BPM_MAX}`, 'dim');
+    }
+    setDraft(null);
+  };
+
+  return (
+    <>
+      {draft === null ? (
+        <button className={styles.chip} title="Edit the song's BPM" aria-label={`Song tempo: ${bpm ?? 'not set'} BPM. Edit`} onClick={() => setDraft(bpm ? String(bpm) : '')}>
+          {bpm ?? '—'} BPM
+        </button>
+      ) : (
+        <input
+          className={styles.chipInput}
+          aria-label="Song BPM"
+          inputMode="decimal"
+          autoFocus
+          value={draft}
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+            if (e.key === 'Escape') {
+              setDraft(null);
+            }
+          }}
+          onBlur={commit}
+        />
+      )}
+      <button className={styles.chip} title="Halve the song's BPM" aria-label="Halve song BPM" disabled={!bpm || bpm / 2 < TRACK_BPM_MIN} onClick={() => bpm && setTrackBpm(track.id, bpm / 2)}>
+        ½
+      </button>
+      <button className={styles.chip} title="Double the song's BPM" aria-label="Double song BPM" disabled={!bpm || bpm * 2 > TRACK_BPM_MAX} onClick={() => bpm && setTrackBpm(track.id, bpm * 2)}>
+        ×2
+      </button>
+    </>
+  );
+}
+
+export function TrackHeader({ track }: { track: TrackMeta }) {
+  const projectBpm = useProject((s) => s.project.bpm);
+  const setTrackKey = useProject((s) => s.setTrackKey);
+  return (
+    <div className={styles.header}>
+      <div className={styles.headerLeft}>
+        <div className={styles.titleRow}>
+          <span className={styles.title}>{track.title}</span>
+          {track.artist && <span className={styles.artist}>{track.artist}</span>}
+        </div>
+        <div className={styles.chips}>
+          <BpmChip track={track} />
+          <select
+            className={styles.chip}
+            aria-label="Song key"
+            title="Set the song's key"
+            value={track.key ?? ''}
+            onChange={(e) => {
+              setTrackKey(track.id, e.target.value || null);
+              e.currentTarget.blur(); // give the keyboard back to the instrument
+            }}
+          >
+            <option value="">— key</option>
+            {MUSICAL_KEYS.map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
+            ))}
+          </select>
+          <span className={styles.chip}>{formatClock(track.durationSec)}</span>
+          <span className={`${styles.chip} ${styles.chipSync}`}>Chops sync to {projectBpm}</span>
+        </div>
+      </div>
+    </div>
+  );
+}

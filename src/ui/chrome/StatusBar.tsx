@@ -32,8 +32,14 @@ export function StatusBar() {
   const recPhase = useUi((s) => s.recPhase);
   const pianoRoll = useUi((s) => s.pianoRoll);
   const sampleRate = useUi((s) => s.sound.sampleRate);
+  const soundState = useUi((s) => s.sound.state);
   const { text, color, hints } = status({ workspace, chopMode, recPhase, pianoRoll });
-  const rate = sampleRate ? `${+(sampleRate / 1000).toFixed(1)} kHz` : 'Sound off';
+  const rate =
+    soundState === 'locked'
+      ? 'Sound is off: click or press a key to switch it on'
+      : soundState === 'interrupted'
+        ? 'Click or press a key to re-enable sound'
+        : `${+(sampleRate / 1000).toFixed(1)} kHz`;
 
   return (
     <footer className={styles.bar}>

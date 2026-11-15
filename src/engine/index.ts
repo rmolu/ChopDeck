@@ -1,5 +1,6 @@
 // Public API of the audio engine (PLAN.md §6.8) — Milestone 0 subset.
 // The engine imports nothing from the UI or the store.
+import { detectBpm as detectBufferBpm } from './bpm';
 import { BufferRegistry, decodedBytes } from './buffers';
 import { Clock } from './clock';
 import { CUT_FADE, EXPORT_RATE, STOP_FADE } from './constants';
@@ -8,6 +9,7 @@ import { generateSound, isGeneratedSound, SYNTH_RATE } from './drums/synth';
 import { createLiveSink, type LiveSink } from './liveSink';
 import { semitoneRatio, stepDur, velGain, volGain } from './math';
 import { renderSnapshot, trimmedLength } from './render';
+import { SongPlayer } from './songPlayer';
 import { loopSteps } from './timeline';
 import type { EngineSnapshot, Voice } from './types';
 import { padVoiceParams } from './voices/dispatch';
@@ -35,6 +37,7 @@ let ctx: AudioContext | null = null;
 let master: Master;
 let sink: LiveSink;
 let clock: Clock;
+let song: SongPlayer;
 let snapshot: EngineSnapshot = EMPTY;
 let interrupted = false;
 let hasRun = false;
@@ -45,9 +48,18 @@ const held = new Map<number, { voice: Voice; releaseSec: number; sustained: bool
 const livePadVoices = new Map<Voice, number>(); // voice -> pad index
 const liveDrumVoices = new Map<number, Voice>(); // channel -> voice
 
+export type Transport = 'idle' | 'song' | 'loop';
+
+/** Thrown by loadAudio. `code` lets the UI pick a clear message. */
+export class AudioLoadError extends Error {
+  constructor(public code: 'decode' | 'memory') {
+    super(code);
+  }
+}
+
 // ---------- events ----------
 type EventMap = {
-  transport: { transport: 'idle' | 'loop' };
+  transport: { transport: Transport };
   interrupted: { reason: string };
 };
 const listeners: { [K in keyof EventMap]: Set<(p: EventMap[K]) => void> } = {
@@ -78,6 +90,7 @@ export async function init(): Promise<void> {
     onInterrupt: (reason) => interrupt(reason),
     onEnd: () => emit('transport', { transport: 'idle' }),
   });
+  song = new SongPlayer(ctx, master.input, (id) => buffers.get(id), () => emit('transport', { transport: currentTransport() }));
   const worker = new Worker(new URL('./clockWorker.ts', import.meta.url), { type: 'module' });
   worker.onmessage = () => clock.tick();
   ctx.onstatechange = () => {
@@ -108,9 +121,12 @@ export function getStats(): { maxTickLatenessMs: number; skipped: number; interr
   return clock ? { ...clock.stats } : { maxTickLatenessMs: 0, skipped: 0, interruptions: 0 };
 }
 
+const currentTransport = (): Transport => (clock?.running ? 'loop' : song?.playing ? 'song' : 'idle');
+
 function interrupt(reason: string): void {
   interrupted = ctx?.state !== 'running';
   if (clock.running) clock.stop();
+  song.pause();
   silenceLive(STOP_FADE);
   emit('transport', { transport: 'idle' });
   emit('interrupted', { reason });
@@ -126,8 +142,10 @@ export async function loadAudio(
   try {
     buffer = await ctx.decodeAudioData(bytes);
   } catch {
-    throw new Error('This file could not be read as audio. Try a WAV or MP3 file.');
+    throw new AudioLoadError('decode');
   }
+  // Replacing an already-loaded copy of the same audio does not need new room.
+  if (!buffers.has(audioId) && !buffers.canFit(decodedBytes(buffer))) throw new AudioLoadError('memory');
   buffers.set(audioId, buffer);
   return {
     durationSec: buffer.duration,
@@ -139,6 +157,28 @@ export async function loadAudio(
 
 export function releaseAudio(audioId: string): void {
   buffers.release(audioId);
+}
+
+export const hasAudio = (audioId: string): boolean => buffers.has(audioId);
+
+/** IDs of every decoded song and sound currently in memory. */
+export const loadedAudioIds = (): string[] => buffers.ids();
+
+/** A mono mix as a fresh copy that can be handed to a worker. */
+export function getMono(audioId: string): { samples: Float32Array<ArrayBuffer>; sampleRate: number } | null {
+  const buffer = buffers.get(audioId);
+  if (!buffer) return null;
+  const samples = new Float32Array(buffer.length);
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const data = buffer.getChannelData(c);
+    for (let i = 0; i < samples.length; i++) samples[i] += data[i] / buffer.numberOfChannels;
+  }
+  return { samples, sampleRate: buffer.sampleRate };
+}
+
+export async function detectBpm(audioId: string): Promise<number | null> {
+  const buffer = buffers.get(audioId);
+  return buffer ? detectBufferBpm(buffer) : null;
 }
 
 /** Generate the built-in drum sounds that are not ready yet. */
@@ -210,8 +250,34 @@ export function panic(): void {
   if (!ctx) return;
   const wasRunning = clock.running;
   clock.stop();
+  song.pause();
   silenceLive(STOP_FADE);
   if (wasRunning) emit('transport', { transport: 'idle' });
+}
+
+/** True while any chop started by a key or click is still sounding. */
+export const isPadSounding = (): boolean => livePadVoices.size > 0;
+
+/** Silence every live chop (Space in the Chop workspace). */
+export function stopPads(): void {
+  if (!ctx) return;
+  for (const voice of [...livePadVoices.keys()]) voice.release(ctx.currentTime, STOP_FADE);
+  held.clear();
+}
+
+// ---------- song transport (Chop) ----------
+export function songPlay(audioId: string, fromSec: number): void {
+  if (!ctx) return;
+  if (clock.running) clock.stop();
+  song.play(audioId, fromSec);
+}
+
+export function songPause(): void {
+  song?.pause();
+}
+
+export function songSeek(sec: number): void {
+  song?.seek(sec);
 }
 
 export function drumHit(channel: number, pitch?: number): void {
@@ -237,6 +303,7 @@ export function drumHit(channel: number, pitch?: number): void {
 // ---------- loop transport ----------
 export function loopStart(): void {
   if (!ctx) return;
+  song.pause();
   clock.start();
   emit('transport', { transport: 'loop' });
 }
@@ -247,9 +314,9 @@ export function loopStop(): void {
   emit('transport', { transport: 'idle' });
 }
 
-export function getPosition(): { transport: 'idle' | 'loop'; step: number } {
-  if (!ctx || !clock.running) return { transport: 'idle', step: 0 };
-  return { transport: 'loop', step: clock.positionStep() };
+export function getPosition(): { transport: Transport; step: number; songSec: number } {
+  if (!ctx) return { transport: 'idle', step: 0, songSec: 0 };
+  return { transport: currentTransport(), step: clock.running ? clock.positionStep() : 0, songSec: song.position() };
 }
 
 // ---------- export ----------

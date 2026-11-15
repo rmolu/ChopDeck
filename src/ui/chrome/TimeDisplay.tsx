@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { loopPosition } from '../../bridge/engineBridge';
+import { playPosition } from '../../bridge/engineBridge';
 import { useProject } from '../../store/projectStore';
 import { useUi } from '../../store/uiStore';
 import styles from './TopBar.module.css';
@@ -23,7 +23,8 @@ export function TimeDisplay() {
     let frame = 0;
     let last = '';
     const draw = (): void => {
-      const text = workspace === 'chop' ? formatSongTime(0) : formatBarPosition(loopPosition().step, perfBars);
+      const pos = playPosition();
+      const text = workspace === 'chop' ? formatSongTime(pos.songSec) : formatBarPosition(pos.step, perfBars);
       if (text !== last && main.current) {
         main.current.textContent = text;
         last = text;

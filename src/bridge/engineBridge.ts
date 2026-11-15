@@ -16,9 +16,9 @@ function refreshSound(): void {
 export async function startBridge(): Promise<void> {
   await engine.init();
   await engine.ensureSounds(CLICK_SOUNDS);
-  engine.sync(toSnapshot(projectStore.getState().project));
+  engine.sync(toSnapshot(projectStore.getState().project, engine.hasAudio));
   projectStore.subscribe((s, prev) => {
-    if (s.project !== prev.project) engine.sync(toSnapshot(s.project));
+    if (s.project !== prev.project) engine.sync(toSnapshot(s.project, engine.hasAudio));
   });
   engine.on('transport', ({ transport }) => uiStore.setState({ transport }));
   engine.on('interrupted', () => {
@@ -39,7 +39,11 @@ export async function startBridge(): Promise<void> {
 export function goToWorkspace(next: Workspace): void {
   const ui = uiStore.getState();
   if (ui.workspace === next) return;
-  if (ui.workspace === 'chop' || next === 'chop') engine.loopStop();
+  if (ui.workspace === 'chop' || next === 'chop') {
+    engine.loopStop();
+    engine.songPause();
+    engine.stopPads();
+  }
   ui.setWorkspace(next);
 }
 
@@ -47,8 +51,19 @@ export function togglePlay(): void {
   const ui = uiStore.getState();
   void engine.resume().then(refreshSound);
   if (ui.workspace === 'chop') {
-    // Song playback arrives with upload (Milestone 2).
-    ui.showToast('No song loaded yet', 'dim');
+    const p = projectStore.getState().project;
+    const track = p.tracks.find((t) => t.id === p.currentTrackId);
+    if (!track) return ui.showToast('Upload a song to start', 'dim');
+    const pos = engine.getPosition();
+    // If the song or any chop is sounding: silence it. Otherwise play from the playhead.
+    if (pos.transport === 'song' || engine.isPadSounding()) {
+      engine.songPause();
+      engine.stopPads();
+      return;
+    }
+    if (!engine.hasAudio(track.audioId)) return ui.showToast('This song is still loading', 'dim');
+    const atEnd = pos.songSec >= track.durationSec - 0.05;
+    engine.songPlay(track.audioId, atEnd ? 0 : pos.songSec);
     return;
   }
   if (engine.getPosition().transport === 'loop') engine.loopStop();
@@ -56,6 +71,7 @@ export function togglePlay(): void {
 }
 
 export function backToStart(): void {
+  if (uiStore.getState().workspace === 'chop') return engine.songSeek(0);
   if (engine.getPosition().transport !== 'loop') return;
   engine.loopStop();
   engine.loopStart();
@@ -122,5 +138,11 @@ export function runAction(a: Action): void {
   }
 }
 
-/** Where the loop is right now, for drawing only. */
-export const loopPosition = (): { transport: 'idle' | 'loop'; step: number } => engine.getPosition();
+// Development only: lets the engine be inspected from the browser console while testing.
+if (import.meta.env.DEV) (window as unknown as { __chopdeckEngine?: typeof engine }).__chopdeckEngine = engine;
+
+/** Where playback is right now, for drawing only. */
+export const playPosition = (): { transport: engine.Transport; step: number; songSec: number } => engine.getPosition();
+
+/** Jump the song to a new point (click or drag on a waveform). */
+export const seekSong = (sec: number): void => engine.songSeek(sec);

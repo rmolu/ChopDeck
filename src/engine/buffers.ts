@@ -29,6 +29,15 @@ export class BufferRegistry {
     this.map.delete(id);
   }
 
+  /** An upload needs 1.5x its decoded size free (the extra covers temporary analysis copies). */
+  canFit(newDecodedBytes: number): boolean {
+    return this.used + newDecodedBytes * 1.5 <= MEMORY_BUDGET_BYTES;
+  }
+
+  ids(): string[] {
+    return [...this.map.keys()];
+  }
+
   usage(): { usedBytes: number; budgetBytes: number } {
     return { usedBytes: this.used, budgetBytes: MEMORY_BUDGET_BYTES };
   }
