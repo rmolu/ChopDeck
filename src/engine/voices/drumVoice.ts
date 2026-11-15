@@ -1,5 +1,6 @@
 // Drum voice (PLAN.md §6.5). Used by live playback AND offline export.
 import { CUT_FADE, HOLD_FADE } from '../constants';
+import { drumFadePlan } from '../math';
 import type { Voice } from '../types';
 import { makeVoice } from './voice';
 
@@ -37,22 +38,11 @@ export function startDrumVoice(
   src.connect(level).connect(gain).connect(dest);
   src.start(p.time);
 
-  let fadeFrom: number | null = null;
-  let fadeTo = 0;
-  if (p.endTime !== null) {
-    fadeFrom = p.endTime;
-    fadeTo = p.endTime + HOLD_FADE;
-    if (p.cutTime !== null) fadeTo = Math.min(fadeTo, p.cutTime + CUT_FADE);
-  } else if (p.cutTime !== null) {
-    fadeFrom = p.cutTime;
-    fadeTo = p.cutTime + CUT_FADE;
-  }
-  if (fadeFrom !== null) {
-    fadeFrom = Math.max(fadeFrom, p.time);
-    fadeTo = Math.max(fadeTo, fadeFrom + 0.001);
-    gain.gain.setValueAtTime(1, fadeFrom);
-    gain.gain.linearRampToValueAtTime(0, fadeTo);
-    src.stop(fadeTo);
+  const fade = drumFadePlan(p.time, p.endTime, p.cutTime, HOLD_FADE, CUT_FADE);
+  if (fade) {
+    gain.gain.setValueAtTime(1, fade.from);
+    gain.gain.linearRampToValueAtTime(0, fade.to);
+    src.stop(fade.to);
   }
   const voice = makeVoice(ctx, src, gain, p.time) as DrumVoice;
   voice.setVolume = (volGain) => {

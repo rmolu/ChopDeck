@@ -1,11 +1,12 @@
 import { memo, useEffect, useRef } from 'react';
-import { drumPress, setChannelVolume, setVariation, toggleMute, toggleRackStep } from '../../bridge/sketch';
+import { drumPress, setChannelVolume, setVariation, toggleMute, togglePianoRoll, toggleRackStep } from '../../bridge/sketch';
 import { onFrame } from '../../bridge/visualClock';
 import { GROOVES, KITS } from '../../model/grooves';
 import { noteName, rackView } from '../../model/patterns';
 import { PATTERN_IDS } from '../../model/schema';
 import { projectStore, useProject } from '../../store/projectStore';
 import { useUi } from '../../store/uiStore';
+import { PianoRoll } from './PianoRoll';
 import styles from './Sketch.module.css';
 
 export const DRUM_KEY_LABELS = ['Z', 'X', 'C', 'V', 'B', 'N', 'M'];
@@ -61,6 +62,7 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
   const ch = useProject((s) => s.project.channels[index]);
   const notes = useProject((s) => s.project.channels[index]?.patterns[s.project.variation]);
   const hits = useUi((s) => s.drumHits[index]);
+  const rollOpen = useUi((s) => s.pianoRoll === index);
   const row = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -70,6 +72,7 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
   if (!ch || !notes) return null;
   const view = rackView(notes);
   return (
+    <div className={styles.channelBlock}>
     <div className={styles.channel} ref={row}>
       <button
         className={styles.led}
@@ -99,6 +102,20 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
         </span>
       </button>
       <Volume index={index} vol={ch.vol} name={ch.name} />
+      <button
+        className={styles.rollButton}
+        aria-label={`${ch.name} piano roll`}
+        aria-pressed={rollOpen}
+        aria-expanded={rollOpen}
+        title="Piano roll"
+        onClick={() => togglePianoRoll(index)}
+      >
+        <span className={styles.rollIcon} aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </span>
+      </button>
       <div className={styles.steps} data-muted={ch.mute} role="group" aria-label={`${ch.name} steps`}>
         {view.map((s, i) => {
           const on = s.vel > 0;
@@ -128,6 +145,8 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
           );
         })}
       </div>
+    </div>
+    {rollOpen && <PianoRoll index={index} />}
     </div>
   );
 });
@@ -182,6 +201,7 @@ export function DrumRack() {
         <span />
         <span />
         <span className={styles.volLabel}>Vol</span>
+        <span />
         <div className={styles.steps}>
           {Array.from({ length: 16 }, (_, i) => (
             <span key={i} className={styles.stepNum} data-step={i}>
@@ -193,7 +213,7 @@ export function DrumRack() {
       {Array.from({ length: count }, (_, i) => (
         <ChannelRow key={i} index={i} />
       ))}
-      <div className={styles.rackFoot}>Click steps to toggle. The dot on the left mutes a channel.</div>
+      <div className={styles.rackFoot}>Click steps to toggle. The dot on the left mutes a channel. The keyboard icon opens a channel's piano roll for pitch.</div>
     </section>
   );
 }

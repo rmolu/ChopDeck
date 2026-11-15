@@ -30,6 +30,11 @@ export interface UiState {
   /** Index of the channel whose piano roll is open (Milestone 7). */
   pianoRoll: number | null;
   selection: { kind: 'roll' | 'perf'; id: string } | null;
+  /** Lowest note shown in the piano roll (a two-octave window). */
+  rollLow: number;
+  /** Length, in steps, of a note drawn in the piano roll. */
+  rollDrawLen: 1 | 2 | 4 | 8;
+  rollVelocityLane: boolean;
   sound: { sampleRate: number; state: 'locked' | 'running' | 'interrupted' };
   toast: { id: number; text: string; tone: ToastTone; color?: string } | null;
   /** The pad shown in the editor and outlined in the pad row. */
@@ -70,6 +75,9 @@ export const uiStore = createStore<UiState>()((set) => ({
   recPhase: 'off',
   pianoRoll: null,
   selection: null,
+  rollLow: 48,
+  rollDrawLen: 2,
+  rollVelocityLane: false,
   sound: { sampleRate: 0, state: 'locked' },
   toast: null,
   selectedPad: 0,

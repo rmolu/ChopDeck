@@ -5,7 +5,7 @@ import { projectStore } from '../store/projectStore';
 import { uiStore, type Workspace } from '../store/uiStore';
 import type { Action } from './keyboard';
 import { padPress, padRelease, releaseAllPads, triggers } from './pads';
-import { drumPress } from './sketch';
+import { deleteSelectedRollNote, drumPress, moveSelectedRollNote, togglePianoRoll, transposeSelectedRollNote } from './sketch';
 import { toSnapshot } from './snapshot';
 
 const CLICK_SOUNDS = ['click.hi@1', 'click.lo@1'];
@@ -133,13 +133,15 @@ export function runAction(a: Action): void {
     case 'drumHit':
       return drumPress(a.channel);
     case 'closePianoRoll':
-      return uiStore.setState({ pianoRoll: null });
+      return togglePianoRoll(null);
     case 'clearSelection':
       return uiStore.setState({ selection: null });
     case 'deleteSelected':
+      return a.target === 'roll' ? deleteSelectedRollNote() : undefined; // performance notes arrive in Milestone 8
     case 'moveSelected':
+      return a.target === 'roll' ? moveSelectedRollNote(a.steps) : undefined;
     case 'transposeSelected':
-      return; // note editing arrives with the piano roll and performance grid
+      return transposeSelectedRollNote(a.semitones);
   }
 }
 

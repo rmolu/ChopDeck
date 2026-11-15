@@ -320,7 +320,11 @@ export function songSeek(sec: number): void {
   song?.seek(sec);
 }
 
-export function drumHit(channel: number, pitch?: number): void {
+/**
+ * Play a drum channel now. `holdSteps` (piano-roll previews): on a Hold channel the sound lasts
+ * that many steps, as the drawn note will; without it the whole sample plays.
+ */
+export function drumHit(channel: number, pitch?: number, holdSteps?: number): void {
   if (!ctx) return;
   const ch = snapshot.channels[channel];
   const buffer = ch && buffers.get(ch.bufferId);
@@ -332,7 +336,7 @@ export function drumHit(channel: number, pitch?: number): void {
     rate: semitoneRatio((pitch ?? ch.root) - ch.root),
     gain: volGain(ch.vol) * velGain(LIVE_VELOCITY),
     velGain: velGain(LIVE_VELOCITY),
-    endTime: null,
+    endTime: ch.play === 'hold' && holdSteps ? now + holdSteps * stepDur(snapshot.bpm) : null,
     cutTime: null,
   });
   liveDrumVoices.set(channel, voice);

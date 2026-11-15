@@ -53,3 +53,32 @@ export function padReleasePlan(
   if (cutTime !== null && (plan === null || cutTime < plan.at)) plan = { at: cutTime, fade: cutFadeSec };
   return plan;
 }
+
+/**
+ * When a drum voice starts fading and when it is silent (PLAN.md §6.5), or null to play the whole sample.
+ * Hold: the note lasts exactly until `endTime`, then fades over `holdFade`. Any note is cut by the
+ * next note on its channel with the short `cutFade`. A sample shorter than the note is never looped
+ * or stretched: the rest of the note is silence.
+ */
+export function drumFadePlan(
+  time: number,
+  endTime: number | null,
+  cutTime: number | null,
+  holdFade: number,
+  cutFade: number,
+): { from: number; to: number } | null {
+  let from: number;
+  let to: number;
+  if (endTime !== null) {
+    from = endTime;
+    to = endTime + holdFade;
+    if (cutTime !== null) to = Math.min(to, cutTime + cutFade);
+  } else if (cutTime !== null) {
+    from = cutTime;
+    to = cutTime + cutFade;
+  } else {
+    return null;
+  }
+  from = Math.max(from, time);
+  return { from, to: Math.max(to, from + 0.001) };
+}
