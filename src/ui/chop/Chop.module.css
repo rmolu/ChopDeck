@@ -823,3 +823,54 @@ select.chip {
 .clearPad:hover {
   color: var(--record);
 }
+
+/* ---------- library row actions ---------- */
+.trackRow {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+.trackRow .track {
+  width: 100%;
+}
+.trackRemove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+}
+.trackRow:hover .trackRemove,
+.trackRemove:focus-visible {
+  opacity: 1;
+}
+.trackRemove:hover {
+  color: var(--record);
+}
+.trackMissing {
+  margin: -2px 10px 6px;
+  font-size: 11px;
+  color: var(--record);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.relink {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: underline;
+  border-radius: var(--r-chip);
+}
+.pad[data-dim='true'] {
+  opacity: 0.4;
+}

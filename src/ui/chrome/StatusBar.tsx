@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { downloadBackup } from '../../bridge/session';
+import { useProject } from '../../store/projectStore';
 import { useUi, type ToastTone, type UiState } from '../../store/uiStore';
 import styles from './StatusBar.module.css';
 
@@ -33,7 +35,11 @@ export function StatusBar() {
   const pianoRoll = useUi((s) => s.pianoRoll);
   const sampleRate = useUi((s) => s.sound.sampleRate);
   const soundState = useUi((s) => s.sound.state);
+  const saveState = useUi((s) => s.saveState);
+  const backupRev = useUi((s) => s.backupRev);
+  const rev = useProject((s) => s.rev);
   const { text, color, hints } = status({ workspace, chopMode, recPhase, pianoRoll });
+  const backedUp = backupRev !== null && backupRev === rev;
   const rate =
     soundState === 'locked'
       ? 'Sound is off: click or press a key to switch it on'
@@ -52,8 +58,33 @@ export function StatusBar() {
           {label}
         </span>
       ))}
-      {/* "All changes saved" may only appear when it is true; saving arrives in Milestone 5. */}
-      <span className={styles.right}>{rate} · Changes are not saved yet</span>
+      <span className={styles.right}>
+        <span>{rate}</span>
+        <span>·</span>
+        {saveState === 'error' ? (
+          <>
+            <span className={styles.saveError} role="alert">
+              Not saved — storage problem
+            </span>
+            <button className={`${styles.statusButton} ${styles.errorButton}`} onClick={() => void downloadBackup()}>
+              Download backup
+            </button>
+          </>
+        ) : (
+          // "All changes saved" only appears when the database has confirmed the latest change.
+          <span title="Saved in this browser only. Download a backup to keep a safe copy." aria-live="polite">
+            {saveState === 'saved' ? 'All changes saved' : saveState === 'saving' ? 'Saving…' : 'Unsaved changes'}
+          </span>
+        )}
+        <span>·</span>
+        {backedUp ? (
+          <span>Backed up</span>
+        ) : (
+          <button className={`${styles.statusButton} ${styles.notBackedUp}`} title="Download a backup file" onClick={() => void downloadBackup()}>
+            Not backed up
+          </button>
+        )}
+      </span>
     </footer>
   );
 }

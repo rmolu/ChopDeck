@@ -2,6 +2,7 @@ import { backToStart, goToWorkspace, record, togglePlay } from '../../bridge/eng
 import { BPM_MAX, BPM_MIN } from '../../model/limits';
 import { useProject } from '../../store/projectStore';
 import { useUi, type Workspace } from '../../store/uiStore';
+import { ProjectMenu } from './ProjectMenu';
 import { ProjectName } from './ProjectName';
 import { TimeDisplay } from './TimeDisplay';
 import styles from './TopBar.module.css';
@@ -35,7 +36,10 @@ export function TopBar() {
         </div>
         <div className={styles.divider} />
         <div className={styles.project}>
-          <ProjectName />
+          <div className={styles.projectRow}>
+            <ProjectName />
+            <ProjectMenu />
+          </div>
           <span className={styles.projectSub}>
             {track ? track.title : 'No song yet'} · {chops} {chops === 1 ? 'chop' : 'chops'}
           </span>

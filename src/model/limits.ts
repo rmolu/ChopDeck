@@ -20,7 +20,10 @@ export const TRACK_BPM_MIN = 40;
 export const TRACK_BPM_MAX = 250;
 export const MEMORY_WARN_FRACTION = 0.8;
 
-export type UploadProblem = 'library-full' | 'not-audio' | 'too-large' | 'too-long' | 'undecodable' | 'memory';
+export type UploadProblem = 'library-full' | 'not-audio' | 'too-large' | 'too-long' | 'undecodable' | 'memory' | 'storage';
+
+/** All stored source files together (PLAN.md §9). */
+export const STORAGE_MAX_BYTES = 1024 * 1024 * 1024;
 
 export const UPLOAD_MESSAGES: Record<UploadProblem, string> = {
   'library-full': 'The library is full (24 songs). Remove a song first.',
@@ -29,6 +32,7 @@ export const UPLOAD_MESSAGES: Record<UploadProblem, string> = {
   'too-long': 'This song is too long. Songs can be up to 12 minutes.',
   undecodable: 'This file could not be read as audio. Try a different MP3 or WAV.',
   memory: 'Not enough memory. Remove a song or clear pads using other songs.',
+  storage: 'Not enough browser storage for this file. Remove a song or free disk space.',
 };
 
 const AUDIO_EXTENSIONS = ['mp3', 'wav', 'wave', 'm4a', 'aac', 'ogg', 'flac', 'aif', 'aiff'];

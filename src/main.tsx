@@ -17,8 +17,10 @@ if (params.has('diag') || params.has('proof')) {
     import('./bridge/keyboard'),
     import('./store/projectStore'),
     import('./store/uiStore'),
-  ]).then(([, , , { App }, bridge, keyboard, { projectStore }, { uiStore }]) => {
-    void bridge.startBridge();
+    import('./bridge/session'),
+  ]).then(([, , , { App }, bridge, keyboard, { projectStore }, { uiStore }, session]) => {
+    // Sound engine first, then the saved project (which needs the engine to decode its songs).
+    void bridge.startBridge().then(session.startSession);
     keyboard.attachKeyboard(() => {
       const ui = uiStore.getState();
       return {
@@ -27,7 +29,7 @@ if (params.has('diag') || params.has('proof')) {
         pianoRollOpen: ui.pianoRoll !== null,
         selection: ui.selection?.kind ?? null,
       };
-    }, bridge.runAction);
+    }, bridge.runAction, () => uiStore.getState().dialog !== null || uiStore.getState().blocked !== null);
     createRoot(root).render(
       <StrictMode>
         <App />

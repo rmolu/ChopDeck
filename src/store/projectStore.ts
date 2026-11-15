@@ -25,6 +25,8 @@ export interface ProjectState {
   redo(): boolean;
   /** Swap in a whole project (upload, removal, restore): not undoable, clears history. */
   replace(project: Project): void;
+  /** Open a project read from the database or a backup, at the revision it was saved with. */
+  load(project: Project, rev: number): void;
 
   setBpm(bpm: number): void;
   setName(name: string): boolean;
@@ -78,6 +80,10 @@ export const createProjectStore = (initial: Project = defaultProject()) =>
     },
     replace(project) {
       set((s) => ({ project, rev: s.rev + 1, history: emptyHistory<Project>(), gesture: false, gestureRecorded: false }));
+    },
+
+    load(project, rev) {
+      set({ project, rev, history: emptyHistory<Project>(), gesture: false, gestureRecorded: false });
     },
 
     setBpm(bpm) {

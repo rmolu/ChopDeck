@@ -1,0 +1,77 @@
+// Everything read from the local database or from a backup file passes through here (PLAN.md §7.3):
+// migrate -> shape check -> range clamps and limits -> reference check. Unknown fields are dropped.
+import { CHOP_MAX_SEC, CHOP_MIN_SEC } from './pads';
+import { BPM_MAX, BPM_MIN, MAX_TRACKS } from './limits';
+import { migrate } from './migrate';
+import { PATTERN_IDS, projectSchema, type Project } from './schema';
+
+export const MAX_NOTES_PER_PATTERN = 16;
+export const MAX_PERF_NOTES = 2000;
+
+export type ParseResult = { ok: true; project: Project } | { ok: false; reason: 'newer' | 'invalid'; detail: string };
+
+const clampNumber = (v: unknown, lo: number, hi: number): unknown => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : v);
+
+/** Pull slightly out-of-range numbers back into range instead of rejecting the whole project. */
+function clampRanges(data: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...data };
+  out.bpm = typeof data.bpm === 'number' ? Math.round(clampNumber(data.bpm, BPM_MIN, BPM_MAX) as number) : data.bpm;
+  out.swing = clampNumber(data.swing, 0, 75);
+  if (Array.isArray(data.pads)) {
+    out.pads = data.pads.map((pad) => {
+      if (typeof pad !== 'object' || pad === null) return pad;
+      const p = { ...(pad as Record<string, unknown>) };
+      p.pitch = typeof p.pitch === 'number' ? Math.round(clampNumber(p.pitch, -12, 12) as number) : p.pitch;
+      for (const k of ['vol', 'hp', 'lp', 'attack', 'release']) p[k] = clampNumber(p[k], 0, 1);
+      return p;
+    });
+  }
+  return out;
+}
+
+const KIT_SOUND_ID = /^[a-z0-9-]+\.[a-z0-9-]+@\d+$/;
+
+function checkLimitsAndReferences(p: Project): string | null {
+  if (p.tracks.length > MAX_TRACKS) return 'too many songs';
+  if (p.perfNotes.length > MAX_PERF_NOTES) return 'too many performance notes';
+  const trackIds = new Set(p.tracks.map((t) => t.id));
+  if (trackIds.size !== p.tracks.length) return 'two songs share an ID';
+  if (p.currentTrackId !== null && !trackIds.has(p.currentTrackId)) return 'the current song does not exist';
+  for (const pad of p.pads) {
+    if (!pad) continue;
+    const track = p.tracks.find((t) => t.id === pad.trackId);
+    if (!track) return 'a pad uses a song that does not exist';
+    const length = pad.end - pad.start;
+    if (length < CHOP_MIN_SEC - 1e-6 || length > CHOP_MAX_SEC + 1e-6) return 'a chop has an impossible length';
+  }
+  for (const ch of p.channels) {
+    if (ch.sound.kind === 'kit' && !KIT_SOUND_ID.test(ch.sound.soundId)) return 'a drum channel uses an unknown sound';
+    for (const id of PATTERN_IDS) {
+      const notes = ch.patterns[id];
+      if (notes.length > MAX_NOTES_PER_PATTERN) return 'a pattern has too many notes';
+      if (new Set(notes.map((n) => n.step)).size !== notes.length) return 'two notes start on the same step';
+      if (notes.some((n) => n.step + n.len > 16)) return 'a note runs past the end of the bar';
+    }
+  }
+  return null;
+}
+
+export function parseProject(raw: unknown): ParseResult {
+  const migrated = migrate(raw);
+  if (!migrated.ok) return { ok: false, reason: migrated.reason, detail: migrated.reason === 'newer' ? 'made with a newer version' : 'not a project' };
+  const parsed = projectSchema.safeParse(clampRanges(migrated.data));
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { ok: false, reason: 'invalid', detail: `${issue?.path.join('.') || 'project'}: ${issue?.message ?? 'wrong shape'}` };
+  }
+  const problem = checkLimitsAndReferences(parsed.data);
+  if (problem) return { ok: false, reason: 'invalid', detail: problem };
+  return { ok: true, project: parsed.data };
+}
+
+/** Every audio file the project needs: its songs, and any user-swapped drum samples. */
+export function referencedAudioIds(p: Project): string[] {
+  const ids = new Set(p.tracks.map((t) => t.audioId));
+  for (const ch of p.channels) if (ch.sound.kind === 'user') ids.add(ch.sound.audioId);
+  return [...ids];
+}

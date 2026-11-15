@@ -40,6 +40,7 @@ export function padPress(i: number, source: string, viaClick: boolean): void {
       return;
     }
     // Perform: the chop is heard on its own, and the waveform shows the song it came from.
+    if (!padReady(i)) return;
     engine.songPause();
     if (pad.trackId !== project.currentTrackId) void selectTrack(pad.trackId);
     triggers.down(source, () => engine.padDown(i));
@@ -48,8 +49,19 @@ export function padPress(i: number, source: string, viaClick: boolean): void {
 
   if (ui.workspace === 'sketch') {
     if (!pad) return ui.showToast(`Pad ${label} is empty. Capture a chop in the Chop workspace.`, 'dim');
+    if (!padReady(i)) return;
     triggers.down(source, () => engine.padDown(i));
   }
+}
+
+/** A pad whose song is still loading, or whose file is missing, is silent; say why. */
+function padReady(i: number): boolean {
+  const p = projectStore.getState().project;
+  const track = p.tracks.find((t) => t.id === p.pads[i]?.trackId);
+  const status = track ? uiStore.getState().audioStatus[track.audioId] : undefined;
+  if (status === 'ready') return true;
+  uiStore.getState().showToast(status === 'missing' ? `Pad ${PAD_LABELS[i]}: the song file is missing. Relink it in the library.` : `Pad ${PAD_LABELS[i]} is still loading`, 'dim');
+  return false;
 }
 
 export function padRelease(source: string): void {

@@ -23,6 +23,8 @@ function PadTile({ index }: { index: number }) {
   const hits = useUi((s) => s.padHits[index]);
   const capture = useUi((s) => s.chopMode === 'capture');
   useUi((s) => s.peaksVersion); // redraw the mini waveform when its song's peaks arrive
+  // Until its song is decoded (or if the file is missing) a pad is dimmed and silent.
+  const dim = useUi((s) => (track ? s.audioStatus[track.audioId] !== 'ready' : false));
   const el = useRef<HTMLButtonElement>(null);
   const label = PAD_LABELS[index];
 
@@ -72,7 +74,8 @@ function PadTile({ index }: { index: number }) {
       ref={el}
       className={styles.pad}
       data-selected={selected}
-      aria-label={`Pad ${label}: ${pad.name}, ${(pad.end - pad.start).toFixed(2)} seconds`}
+      data-dim={dim}
+      aria-label={`Pad ${label}: ${pad.name}, ${(pad.end - pad.start).toFixed(2)} seconds${dim ? ', not ready' : ''}`}
       style={{
         background: padColor(index),
         color: padInk(index),

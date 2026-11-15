@@ -67,7 +67,7 @@
   border-radius: var(--r-chip);
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
+  min-width: 0;
   cursor: text;
 }
 .projectName:hover {
@@ -330,4 +330,58 @@
   .brandName {
     display: none;
   }
+}
+
+/* ---------- project menu (▾) ---------- */
+.projectRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.menuRoot {
+  position: relative;
+  flex: none;
+}
+.menuButton {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--r-chip);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--dim);
+  display: grid;
+  place-items: center;
+}
+.menuButton:hover,
+.menuButton[aria-expanded='true'] {
+  color: var(--text);
+  background: var(--raised);
+}
+.menu {
+  position: absolute;
+  top: 22px;
+  left: 0;
+  z-index: 10;
+  min-width: 190px;
+  padding: 4px;
+  border-radius: var(--r-group);
+  background: var(--border);
+  border: 1px solid var(--toast-border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+}
+.menuItem {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+}
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: var(--raised);
 }

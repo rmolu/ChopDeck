@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { selectTrack, uploadFile } from '../../bridge/library';
+import { relinkTrack, removeTrack, selectTrack, uploadFile } from '../../bridge/library';
 import { padColor } from '../../model/pads';
 import { useProject } from '../../store/projectStore';
 import { useUi } from '../../store/uiStore';
@@ -12,6 +12,7 @@ export function Library() {
   const pads = useProject((s) => s.project.pads);
   const upload = useUi((s) => s.upload);
   const error = useUi((s) => s.uploadError);
+  const audioStatus = useUi((s) => s.audioStatus);
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const filled = pads.filter(Boolean).length;
@@ -75,7 +76,8 @@ export function Library() {
       )}
       <div className={styles.tracks}>
         {tracks.map((t) => (
-          <button key={t.id} className={styles.track} aria-current={t.id === currentId} onClick={() => void selectTrack(t.id)}>
+          <div key={t.id} className={styles.trackRow}>
+          <button className={styles.track} aria-current={t.id === currentId} onClick={() => void selectTrack(t.id)}>
             <span className={styles.trackTop}>
               <span className={styles.trackTitle}>{t.title}</span>
               <span className={styles.trackDur}>{formatClock(t.durationSec)}</span>
@@ -90,6 +92,18 @@ export function Library() {
               {pads.map((p, i) => (p && p.trackId === t.id ? <span key={i} className={styles.trackChip} style={{ background: padColor(i) }} /> : null))}
             </span>
           </button>
+            <button className={styles.trackRemove} aria-label={`Remove ${t.title}`} title="Remove song" onClick={() => removeTrack(t.id)}>
+              ×
+            </button>
+            {audioStatus[t.audioId] === 'missing' && (
+              <div className={styles.trackMissing}>
+                Missing file ·
+                <button className={styles.relink} onClick={() => void relinkTrack(t.id)}>
+                  Relink
+                </button>
+              </div>
+            )}
+          </div>
         ))}
       </div>
       <div className={styles.sidebarFoot}>

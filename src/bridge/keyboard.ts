@@ -143,8 +143,14 @@ const info = (e: KeyboardEvent): KeyInfo => ({
 });
 
 /** Connect the router to the window. Returns a function that disconnects it. */
-export function attachKeyboard(getContext: () => RouterContext, run: (action: Action) => void): () => void {
+export function attachKeyboard(
+  getContext: () => RouterContext,
+  run: (action: Action) => void,
+  /** While a dialog is open (or the app is blocked) the instrument keys are off. */
+  isPaused: () => boolean = () => false,
+): () => void {
   const down = (e: KeyboardEvent): void => {
+    if (isPaused()) return;
     const k = info(e);
     const ctx = getContext();
     const r = routeTranspose(k, ctx) ?? routeKeyDown(k, ctx);
@@ -152,6 +158,7 @@ export function attachKeyboard(getContext: () => RouterContext, run: (action: Ac
     if (r.action) run(r.action);
   };
   const up = (e: KeyboardEvent): void => {
+    if (isPaused()) return;
     const r = routeKeyUp(info(e));
     if (r.preventDefault) e.preventDefault();
     if (r.action) run(r.action);

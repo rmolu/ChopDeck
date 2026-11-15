@@ -63,3 +63,29 @@
   border-radius: 50%;
   background: var(--toast-dot, var(--accent));
 }
+
+.right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.saveError {
+  color: var(--record);
+  font-weight: 600;
+}
+.statusButton {
+  font-size: 11px;
+  border-radius: var(--r-chip);
+  padding: 1px 5px;
+}
+.notBackedUp {
+  color: var(--accent);
+}
+.notBackedUp:hover {
+  text-decoration: underline;
+}
+.errorButton {
+  background: var(--record);
+  color: oklch(0.16 0.03 25);
+  font-weight: 600;
+}
