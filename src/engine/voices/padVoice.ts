@@ -64,7 +64,7 @@ export function startPadVoice(ctx: BaseAudioContext, dest: AudioNode, buffer: Au
     gain.gain.linearRampToValueAtTime(0, naturalEnd);
   }
 
-  const base = makeVoice(ctx, src, gain, p.time);
+  const base = makeVoice(ctx, src, gain, p.time, (t) => p.gain * Math.min(1, Math.max(0, (t - p.time) / attack)));
   const voice = base as PadVoice;
   voice.setFilters = (hpHz, lpHz) => {
     if (voice.ended) return;

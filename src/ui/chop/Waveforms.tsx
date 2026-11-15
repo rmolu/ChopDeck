@@ -163,8 +163,8 @@ export function Waveforms({ track }: { track: TrackMeta }) {
 
   return (
     <>
-      <div className={styles.overview} onPointerDown={seekOnOverview} aria-label="Whole song. Click or drag to jump">
-        <canvas ref={ovCanvas} className={styles.canvas} />
+      <div className={styles.overview} onPointerDown={seekOnOverview} role="img" aria-label="Whole song. Click or drag to jump">
+        <canvas ref={ovCanvas} className={styles.canvas} aria-hidden="true" />
         <div ref={ovWindow} className={styles.ovWindow} />
         {here.map(({ p, i }) => (
           <div key={i} className={styles.flag} style={{ left: `${(p.start / duration) * 100}%`, background: padColor(i) }} />
@@ -180,9 +180,9 @@ export function Waveforms({ track }: { track: TrackMeta }) {
             </div>
           ))}
         </div>
-        <div ref={waveArea} className={styles.waveArea} onPointerDown={seekOnMain} aria-label="Waveform. Click or drag to jump">
+        <div ref={waveArea} className={styles.waveArea} onPointerDown={seekOnMain} role="group" aria-label="Waveform. Click or drag to jump">
           <div className={styles.midline} />
-          <canvas ref={mainCanvas} className={styles.canvas} />
+          <canvas ref={mainCanvas} className={styles.canvas} aria-hidden="true" />
           {visible.map(({ p, i }) => {
             const selected = selectedPad === i;
             const color = padColor(i);

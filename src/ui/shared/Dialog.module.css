@@ -13,6 +13,7 @@
   background: var(--panel);
   border: 1px solid var(--toast-border);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+  -webkit-user-select: text;
   user-select: text;
 }
 .title {

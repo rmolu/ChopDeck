@@ -6,6 +6,8 @@ export function makeVoice(
   src: AudioBufferSourceNode,
   gain: GainNode,
   startTime: number,
+  /** The envelope level at time t, for browsers that cannot freeze a fade in progress (Firefox). */
+  levelAt?: (t: number) => number,
 ): Voice {
   const finish = (): void => {
     if (voice.ended) return;
@@ -42,7 +44,7 @@ export function makeVoice(
         g.cancelAndHoldAtTime(t);
       } else {
         g.cancelScheduledValues(t);
-        g.setValueAtTime(g.value, t);
+        g.setValueAtTime(levelAt ? levelAt(t) : g.value, t);
       }
       g.linearRampToValueAtTime(0, t + fadeSec);
       src.stop(t + fadeSec);

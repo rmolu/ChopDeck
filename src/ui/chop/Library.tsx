@@ -62,6 +62,8 @@ export function Library() {
         ref={input}
         type="file"
         accept=".mp3,.wav,audio/*"
+        aria-label="Choose a song file"
+        tabIndex={-1}
         hidden
         onChange={(e) => {
           const file = e.target.files?.[0];

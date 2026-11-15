@@ -16,7 +16,7 @@ export function FeelSidebar() {
 
   return (
     <aside className={styles.side} aria-label="Groove, kit and feel">
-      <section className={styles.sideSection}>
+      <section aria-label="Groove" className={styles.sideSection}>
         <div className={styles.sideHead}>
           <span className={styles.sideTitle}>Groove</span>
           <span className={styles.sideNote}>Rhythm</span>
@@ -42,7 +42,7 @@ export function FeelSidebar() {
         </div>
       </section>
 
-      <section className={styles.sideSection}>
+      <section aria-label="Kit" className={styles.sideSection}>
         <div className={styles.sideHead}>
           <span className={styles.sideTitle}>Kit</span>
           <span className={styles.sideNote}>Sounds</span>
@@ -58,7 +58,7 @@ export function FeelSidebar() {
         <span className={styles.sideText}>Grooves and kits are independent. Swap either one and the other stays put.</span>
       </section>
 
-      <section className={`${styles.sideSection} ${styles.feel}`}>
+      <section aria-label="Feel" className={`${styles.sideSection} ${styles.feel}`}>
         <span className={styles.sideTitle}>Feel</span>
         <label className={styles.field}>
           <span className={styles.fieldTop}>

@@ -265,6 +265,7 @@ button.chip:disabled {
   outline: 1px solid var(--accent);
   font: inherit;
   color: var(--text);
+  -webkit-user-select: text;
   user-select: text;
 }
 select.chip {
@@ -693,6 +694,7 @@ select.chip {
   font-size: 14px;
   font-weight: 600;
   padding: 2px 0;
+  -webkit-user-select: text;
   user-select: text;
 }
 .nameInput:focus,

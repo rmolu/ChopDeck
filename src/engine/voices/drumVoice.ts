@@ -44,7 +44,7 @@ export function startDrumVoice(
     gain.gain.linearRampToValueAtTime(0, fade.to);
     src.stop(fade.to);
   }
-  const voice = makeVoice(ctx, src, gain, p.time) as DrumVoice;
+  const voice = makeVoice(ctx, src, gain, p.time, () => 1) as DrumVoice;
   voice.setVolume = (volGain) => {
     if (!voice.ended) level.gain.setTargetAtTime(volGain * (p.velGain ?? 1), ctx.currentTime, 0.01);
   };

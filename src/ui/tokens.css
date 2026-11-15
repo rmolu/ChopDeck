@@ -72,6 +72,13 @@ input {
 a {
   color: var(--accent);
 }
+/* Firefox scrollbars (Chrome, Edge and Safari use the ::-webkit rules below). */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: oklch(0.3 0.008 265) transparent;
+  }
+}
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

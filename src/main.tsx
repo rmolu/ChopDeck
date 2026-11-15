@@ -1,6 +1,17 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+// Offline support and "Install ChopDeck": only in the built app. The development server shares
+// the address http://localhost:5173, so there any earlier offline copy is switched off.
+if ('serviceWorker' in navigator) {
+  if (import.meta.env.PROD) {
+    window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => undefined));
+  } else {
+    void navigator.serviceWorker.getRegistrations().then((all) => all.forEach((r) => void r.unregister()));
+    void caches?.keys().then((names) => names.filter((n) => n.startsWith('chopdeck-app-')).forEach((n) => void caches.delete(n)));
+  }
+}
+
 const params = new URLSearchParams(location.search);
 const root = document.querySelector<HTMLDivElement>('#app')!;
 

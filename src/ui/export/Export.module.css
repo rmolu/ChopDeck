@@ -282,6 +282,7 @@ button:disabled {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  -webkit-user-select: text;
   user-select: text;
 }
 .block {

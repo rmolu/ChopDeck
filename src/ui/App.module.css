@@ -3,6 +3,7 @@
   min-width: 1200px;
   display: flex;
   flex-direction: column;
+  -webkit-user-select: none; /* Safari */
   user-select: none;
   position: relative;
   overflow: hidden;
