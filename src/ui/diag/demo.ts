@@ -1,5 +1,5 @@
 // The fixed beat used by the Milestone 0 test page. Plain data only.
-import type { EngineSnapshot, Note, SnapshotPad } from '../engine';
+import type { EngineSnapshot, Note, SnapshotPad } from '../../engine';
 
 const note = (step: number, len = 1, pitch = 60, vel = 100): Note => ({ id: `n${step}`, step, len, pitch, vel });
 

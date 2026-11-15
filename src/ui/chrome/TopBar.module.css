@@ -1,0 +1,333 @@
+.bar {
+  height: 54px;
+  flex: none;
+  display: grid;
+  /* Centred transport when there is room; on narrow windows the left side keeps the width it needs. */
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(min-content, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 0 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.logo {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--accent);
+  display: grid;
+  place-items: center;
+}
+.logo::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: var(--panel);
+  transform: rotate(45deg);
+}
+.brandName {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-size: 15px;
+}
+.divider {
+  width: 1px;
+  height: 22px;
+  background: var(--line);
+}
+.project {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.2;
+  min-width: 0;
+  max-width: 220px;
+}
+@media (max-width: 1360px) {
+  .project {
+    max-width: 112px;
+  }
+}
+.projectName {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-align: left;
+  border-radius: var(--r-chip);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  cursor: text;
+}
+.projectName:hover {
+  color: var(--accent);
+}
+.projectInput {
+  font-size: 13px;
+  font-weight: 500;
+  width: 100%;
+  min-width: 104px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 2px;
+  background: var(--bg);
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+  user-select: text;
+}
+.projectSub {
+  font-size: 11px;
+  color: var(--dim);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--bg);
+  border-radius: var(--r-group);
+  margin-left: 6px;
+}
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--r-segment);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.tabNum {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--dim);
+}
+.tab[aria-selected='true'] {
+  background: var(--raised);
+  color: var(--text);
+}
+.tab[aria-selected='true'] .tabNum {
+  color: var(--accent);
+}
+
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.iconButton {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-button);
+  display: grid;
+  place-items: center;
+  background: var(--raised);
+}
+.play {
+  width: 46px;
+}
+.play[aria-pressed='true'] {
+  background: var(--accent);
+}
+.toStartIcon {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.toStartIcon::before {
+  content: '';
+  width: 2px;
+  height: 10px;
+  background: var(--text);
+}
+.toStartIcon::after {
+  content: '';
+  width: 9px;
+  height: 10px;
+  background: var(--text);
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+.playIcon {
+  width: 11px;
+  height: 12px;
+  margin-left: 2px;
+  background: var(--text);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.pauseIcon {
+  display: flex;
+  gap: 3px;
+}
+.pauseIcon::before,
+.pauseIcon::after {
+  content: '';
+  width: 3px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--accent-ink);
+}
+.recDot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--record);
+}
+.rec[data-phase='rec'] {
+  background: var(--record);
+}
+.rec[data-phase='rec'] .recDot {
+  background: var(--text);
+}
+.rec[data-phase='count'] {
+  background: var(--record-armed);
+}
+.loop {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--r-button);
+  background: var(--raised);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.loop[aria-pressed='true'] {
+  color: var(--accent);
+}
+.time {
+  min-width: 168px;
+  height: 34px;
+  padding: 0 12px;
+  margin-left: 4px;
+  border-radius: var(--r-button);
+  background: var(--inset);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.timeMain {
+  font-size: 15px;
+  font-weight: 500;
+}
+.timeSub {
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.bpm {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  border-radius: var(--r-button);
+  background: var(--inset);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.bpmStep {
+  width: 26px;
+  height: 100%;
+  color: var(--muted);
+  font-size: 15px;
+}
+.bpmStep:focus-visible {
+  outline-offset: -2px;
+}
+.bpmStep:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.bpmValue {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 0 4px;
+}
+.bpmNumber {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 500;
+}
+.unit {
+  font-size: 10px;
+  color: var(--dim);
+  letter-spacing: 0.06em;
+}
+.key {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--r-button);
+  background: var(--inset);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  line-height: 32px;
+}
+.keyValue {
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+.click {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--r-button);
+  background: var(--raised);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.click::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.click[aria-pressed='true'] {
+  color: var(--accent);
+}
+.export {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: var(--r-button);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+/* At the minimum supported width the logo mark stands alone so everything still fits. */
+@media (max-width: 1260px) {
+  .brandName {
+    display: none;
+  }
+}

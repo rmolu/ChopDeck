@@ -1,0 +1,126 @@
+// The only file that knows both the store and the engine. It pushes a snapshot to the engine on
+// every project change, forwards engine events to the store, and runs keyboard/button actions.
+import * as engine from '../engine';
+import { projectStore } from '../store/projectStore';
+import { uiStore, type Workspace } from '../store/uiStore';
+import type { Action } from './keyboard';
+import { toSnapshot } from './snapshot';
+
+const CLICK_SOUNDS = ['click.hi@1', 'click.lo@1'];
+const heldPads = new Map<string, number>(); // key or pointer -> trigger ID
+
+function refreshSound(): void {
+  uiStore.setState({ sound: engine.getInfo() });
+}
+
+export async function startBridge(): Promise<void> {
+  await engine.init();
+  await engine.ensureSounds(CLICK_SOUNDS);
+  engine.sync(toSnapshot(projectStore.getState().project));
+  projectStore.subscribe((s, prev) => {
+    if (s.project !== prev.project) engine.sync(toSnapshot(s.project));
+  });
+  engine.on('transport', ({ transport }) => uiStore.setState({ transport }));
+  engine.on('interrupted', () => {
+    heldPads.clear();
+    refreshSound();
+    uiStore.getState().showToast('Playback stopped because the browser paused audio. Press Space to play.', 'record');
+  });
+  refreshSound();
+  // Browsers only allow sound after a click or key press.
+  const unlock = (): void => {
+    void engine.resume().then(refreshSound);
+  };
+  window.addEventListener('pointerdown', unlock);
+  window.addEventListener('keydown', unlock);
+}
+
+/** Chop <-> Sketch/Export stops both transports; Sketch <-> Export keeps the loop playing. */
+export function goToWorkspace(next: Workspace): void {
+  const ui = uiStore.getState();
+  if (ui.workspace === next) return;
+  if (ui.workspace === 'chop' || next === 'chop') engine.loopStop();
+  ui.setWorkspace(next);
+}
+
+export function togglePlay(): void {
+  const ui = uiStore.getState();
+  void engine.resume().then(refreshSound);
+  if (ui.workspace === 'chop') {
+    // Song playback arrives with upload (Milestone 2).
+    ui.showToast('No song loaded yet', 'dim');
+    return;
+  }
+  if (engine.getPosition().transport === 'loop') engine.loopStop();
+  else engine.loopStart();
+}
+
+export function backToStart(): void {
+  if (engine.getPosition().transport !== 'loop') return;
+  engine.loopStop();
+  engine.loopStart();
+}
+
+export function panic(): void {
+  heldPads.clear();
+  engine.panic();
+}
+
+export function record(): void {
+  goToWorkspace('sketch');
+  // Recording arrives in Milestone 8.
+  uiStore.getState().showToast('Recording is not built yet', 'dim');
+}
+
+export function undo(): void {
+  if (!projectStore.getState().undo()) uiStore.getState().showToast('Nothing to undo', 'dim');
+}
+
+export function redo(): void {
+  if (!projectStore.getState().redo()) uiStore.getState().showToast('Nothing to redo', 'dim');
+}
+
+export function runAction(a: Action): void {
+  switch (a.type) {
+    case 'undo':
+      return undo();
+    case 'redo':
+      return redo();
+    case 'togglePlay':
+      return togglePlay();
+    case 'panic':
+      return panic();
+    case 'workspace':
+      return goToWorkspace(a.workspace);
+    case 'record':
+      return record();
+    case 'toggleChopMode':
+      return uiStore.getState().toggleChopMode();
+    case 'releaseAll':
+      heldPads.clear();
+      return engine.releaseAll();
+    case 'padDown':
+      if (heldPads.has(a.source)) return; // already held by this key
+      heldPads.set(a.source, engine.padDown(a.pad));
+      return;
+    case 'padUp': {
+      const id = heldPads.get(a.source);
+      if (id === undefined) return;
+      heldPads.delete(a.source);
+      return engine.padUp(id);
+    }
+    case 'drumHit':
+      return engine.drumHit(a.channel);
+    case 'closePianoRoll':
+      return uiStore.setState({ pianoRoll: null });
+    case 'clearSelection':
+      return uiStore.setState({ selection: null });
+    case 'deleteSelected':
+    case 'moveSelected':
+    case 'transposeSelected':
+      return; // note editing arrives with the piano roll and performance grid
+  }
+}
+
+/** Where the loop is right now, for drawing only. */
+export const loopPosition = (): { transport: 'idle' | 'loop'; step: number } => engine.getPosition();

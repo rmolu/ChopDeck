@@ -1,0 +1,65 @@
+.bar {
+  height: 28px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 14px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 11px;
+  color: var(--status-text);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.mode {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mode::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.keyChip {
+  font-family: var(--font-mono);
+  padding: 1px 5px;
+  border-radius: var(--r-chip);
+  background: var(--raised);
+  color: var(--key-text);
+}
+.right {
+  margin-left: auto;
+}
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+  padding: 9px 14px;
+  border-radius: var(--r-group);
+  background: var(--border);
+  border: 1px solid var(--toast-border);
+  font-size: 13px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.toast::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--toast-dot, var(--accent));
+}

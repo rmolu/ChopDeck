@@ -1,0 +1,48 @@
+.root {
+  height: 100vh;
+  min-width: 1200px;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+}
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+.placeholder {
+  text-align: center;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.placeholderTitle {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.notice {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 28px;
+  font-size: 12px;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.noticeClose {
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.noticeClose:focus-visible {
+  outline-color: var(--accent-ink);
+}

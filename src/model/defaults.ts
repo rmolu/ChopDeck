@@ -1,0 +1,46 @@
+// A new, empty project.
+import type { Channel, Project } from './schema';
+
+const channel = (id: string, name: string, soundId: string, sampleName: string, play: Channel['play']): Channel => ({
+  id,
+  name,
+  sound: { kind: 'kit', soundId },
+  sampleName,
+  custom: false,
+  vol: 0.8,
+  mute: false,
+  root: 60,
+  play,
+  patterns: { A: [], B: [], C: [], D: [] },
+});
+
+export function defaultProject(id = 'project-1'): Project {
+  return {
+    schemaVersion: 1,
+    id,
+    name: 'Untitled project',
+    bpm: 120,
+    loop: true,
+    metronome: false,
+    padOverlap: false,
+    tracks: [],
+    currentTrackId: null,
+    pads: [null, null, null, null, null, null, null, null],
+    groove: 'trap',
+    kit: 'trap-essentials',
+    variation: 'A',
+    swing: 0,
+    quantize: '1/16',
+    // Channel order matches the keys Z X C V B. The drum patterns arrive with the sequencer (Milestone 6).
+    channels: [
+      channel('ch-kick', 'Kick', 'trap.kick@1', 'Kick', 'oneshot'),
+      channel('ch-snare', 'Snare', 'trap.snare@1', 'Snare', 'oneshot'),
+      channel('ch-hat', 'Hi-hat', 'trap.hat@1', 'Closed hat', 'oneshot'),
+      channel('ch-perc', 'Perc', 'trap.perc@1', 'Perc', 'oneshot'),
+      channel('ch-808', '808', 'trap.808@1', '808', 'hold'),
+    ],
+    perfBars: 4,
+    perfNotes: [],
+    export: { bitDepth: 24 },
+  };
+}

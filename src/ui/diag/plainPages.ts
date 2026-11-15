@@ -1,12 +1,11 @@
-// Milestone 0: one plain test page (no design yet). The real interface starts in Milestone 1.
-import * as engine from './engine';
-import { counterOffsets, runAll, TESTS } from './engine/diag/tests';
-import { encodeWav } from './export/wav';
-import { DEMO_SOUNDS, demoProject, firstTwoSeconds, SONG_ID } from './ui/demo';
-import './ui/plain.css';
+// The plain Milestone 0 pages, kept for testing the sound engine: the proof page and the self-test page.
+import * as engine from '../../engine';
+import { counterOffsets, runAll, TESTS } from '../../engine/diag/tests';
+import { encodeWav } from '../../export/wav';
+import { DEMO_SOUNDS, demoProject, firstTwoSeconds, SONG_ID } from './demo';
+import './plain.css';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
-const isDiag = new URLSearchParams(location.search).has('diag');
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', attrs: Record<string, string> = {}): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -117,7 +116,7 @@ async function testPage(): Promise<void> {
     row(chopBtn),
     row(beatBtn, stepText),
     row(exportBtn),
-    row(el('a', 'Open the self-test page', { href: '/?diag=1' })),
+    row(el('a', 'Open the self-test page', { href: '/?diag=1' }), el('a', 'Back to ChopDeck', { href: '/' })),
   );
 
   // Keyboard: read by physical position, ignore key-repeat.
@@ -172,7 +171,7 @@ async function diagPage(): Promise<void> {
     rows.set(t.id, { verdict, detail });
   }
   const stats = el('p', '', { id: 'stats' });
-  app.append(runBtn, summary, table, stats, el('a', 'Back to the test page', { href: '/' }));
+  app.append(runBtn, summary, table, stats, el('a', 'Back to ChopDeck', { href: '/' }));
 
   runBtn.addEventListener('click', async () => {
     runBtn.disabled = true;
@@ -202,4 +201,7 @@ async function diagPage(): Promise<void> {
   });
 }
 
-void (isDiag ? diagPage() : testPage());
+/** The Milestone 0 pages: `?diag=1` = self-tests, `?proof=1` = the plain proof page. */
+export function startPlainPage(kind: 'diag' | 'proof'): void {
+  void (kind === 'diag' ? diagPage() : testPage());
+}
