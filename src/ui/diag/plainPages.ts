@@ -196,14 +196,35 @@ async function diagPage(): Promise<void> {
       (id) => {
         rows.get(id)!.verdict.textContent = 'running…';
       },
-      // The starter beat of a new project, with some swing, through the same converter the app uses.
-      toSnapshot({ ...defaultProject(), swing: 30 }),
+      // A full project through the same converter the app uses: the starter beat with some swing,
+      // two chops (cut from a built-in sound) and a recorded performance.
+      fullTestProject(),
     );
     summary.textContent = passed === TESTS.length ? `All ${TESTS.length} tests PASS` : `${TESTS.length - passed} of ${TESTS.length} tests FAILED`;
     const s = engine.getStats();
     stats.textContent = `Sample rate ${engine.getInfo().sampleRate} Hz · latest scheduler wake-up delay ${s.maxTickLatenessMs.toFixed(1)} ms (includes the deliberate freezes) · notes skipped ${s.skipped} (expected in T7 only) · interruptions ${s.interruptions} · recorder counter offsets (samples, calibrated out): ${counterOffsets.join(', ')}`;
     runBtn.disabled = false;
   });
+}
+
+function fullTestProject(): ReturnType<typeof toSnapshot> {
+  const s = toSnapshot({ ...defaultProject(), swing: 30 });
+  const chop = { name: 'Test chop', trackId: 'test', audioId: 'trap.808@1', trackBpm: null, ready: true, pitch: 7, vol: 0.6, hp: 0, lp: 1, attack: 0.02, release: 0.1, reverse: false, sync: false };
+  return {
+    ...s,
+    pads: [
+      { ...chop, start: 0.05, end: 0.45, mode: 'oneshot' },
+      { ...chop, start: 0.2, end: 1, mode: 'gate', pitch: 12, hp: 0.35, lp: 0.85 },
+      null, null, null, null, null, null,
+    ],
+    perfNotes: [
+      { id: 'p1', lane: 0, start: 2, len: 2, vel: 100 },
+      { id: 'p2', lane: 1, start: 13, len: 3, vel: 110 },
+      { id: 'p3', lane: 0, start: 21.5, len: 1, vel: 90 },
+      { id: 'p4', lane: 1, start: 37, len: 5, vel: 100 },
+      { id: 'p5', lane: 0, start: 53, len: 2, vel: 120 },
+    ],
+  };
 }
 
 /** The Milestone 0 pages: `?diag=1` = self-tests, `?proof=1` = the plain proof page. */

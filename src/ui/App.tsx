@@ -1,17 +1,13 @@
 import { useState } from 'react';
-import { useUi, type Workspace } from '../store/uiStore';
+import { useUi } from '../store/uiStore';
 import styles from './App.module.css';
 import { isTestedBrowser } from './browserSupport';
 import { StatusBar, Toast } from './chrome/StatusBar';
 import { TopBar } from './chrome/TopBar';
 import { Dialog } from './shared/Dialog';
 import { ChopWorkspace } from './chop/ChopWorkspace';
+import { ExportWorkspace } from './export/ExportWorkspace';
 import { SketchWorkspace } from './sketch/SketchWorkspace';
-
-// An empty frame for now: each workspace is built in its own milestone.
-const FRAMES: Record<Exclude<Workspace, 'chop' | 'sketch'>, { title: string; note: string }> = {
-  export: { title: 'Export', note: 'The audio + MIDI package arrives in Milestone 9.' },
-};
 
 export function App() {
   const workspace = useUi((s) => s.workspace);
@@ -53,11 +49,8 @@ export function App() {
           <SketchWorkspace />
         </main>
       ) : (
-        <main className={styles.workspace} role="tabpanel" aria-label={`${FRAMES[workspace].title} workspace`}>
-          <div className={styles.placeholder}>
-            <div className={styles.placeholderTitle}>{FRAMES[workspace].title}</div>
-            {FRAMES[workspace].note}
-          </div>
+        <main className={styles.chop} role="tabpanel" aria-label="Export workspace">
+          <ExportWorkspace />
         </main>
       )}
       <StatusBar />

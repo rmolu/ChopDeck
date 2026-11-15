@@ -10,6 +10,7 @@ import { createLiveSink, type LiveSink } from './liveSink';
 import { filterFreqs, semitoneRatio, stepDur, velGain, volGain } from './math';
 import { mergeNotes, Take } from './recorder';
 import { renderSnapshot, trimmedLength } from './render';
+import { renderChop as renderChopFile, renderSound as renderSoundFile } from './render/files';
 import { ensureReversed, pruneReversed } from './reverse';
 import { SongPlayer } from './songPlayer';
 import { loopSteps } from './timeline';
@@ -499,15 +500,35 @@ export function getPosition(): {
 }
 
 // ---------- export ----------
-/** Exactly what the loop plays (no metronome), rendered `loops` times plus up to 2 s of ring-out. 48 kHz. */
-export async function renderPreview(opts: { loops: number }): Promise<AudioBuffer> {
-  const buffer = await renderSnapshot(snapshot, (id) => buffers.get(id), { loops: opts.loops, tailSec: 2 }, (pad) => ensureReversed(buffers, pad));
-  const loopSec = opts.loops * loopSteps(snapshot) * stepDur(snapshot.bpm);
+/**
+ * Exactly what the loop plays (no metronome), rendered `loops` times plus up to 2 s of ring-out. 48 kHz.
+ * `of` renders a given snapshot instead of the one being played (an export keeps the project it started with).
+ */
+export async function renderPreview(opts: { loops: number; of?: EngineSnapshot }): Promise<AudioBuffer> {
+  const s = opts.of ?? snapshot;
+  const buffer = await renderSnapshot(s, (id) => buffers.get(id), { loops: opts.loops, tailSec: 2 }, (pad) => ensureReversed(buffers, pad));
+  const loopSec = opts.loops * loopSteps(s) * stepDur(s.bpm);
   const keep = trimmedLength(buffer, loopSec);
   if (keep === buffer.length) return buffer;
   const out = new AudioBuffer({ length: keep, sampleRate: EXPORT_RATE, numberOfChannels: buffer.numberOfChannels });
   for (let c = 0; c < buffer.numberOfChannels; c++) out.getChannelData(c).set(buffer.getChannelData(c).subarray(0, keep));
   return out;
+}
+
+/** One chop as a file for the export package (sound-shaping printed, no volume). Null if its audio is not loaded. */
+export const renderChop = (pad: SnapshotPad, bpm: number): Promise<AudioBuffer | null> =>
+  renderChopFile(pad, bpm, { getBuffer: (id) => buffers.get(id), getReversed: (p) => ensureReversed(buffers, p) });
+
+/** One drum sound as a file for the export package. Null if it is not loaded. */
+export async function renderSound(bufferId: string): Promise<AudioBuffer | null> {
+  const buffer = buffers.get(bufferId);
+  return buffer ? renderSoundFile(buffer) : null;
+}
+
+/** Length and channel count of a loaded sound. */
+export function soundInfo(bufferId: string): { seconds: number; channels: number } | null {
+  const b = buffers.get(bufferId);
+  return b ? { seconds: b.duration, channels: b.numberOfChannels } : null;
 }
 
 // ---------- self-test access (used only by engine/diag) ----------

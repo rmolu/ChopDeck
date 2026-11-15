@@ -60,6 +60,8 @@ export interface UiState {
   /** The app cannot be used: open in another tab, or the saved project is from a newer version. */
   blocked: 'other-tab' | 'newer' | null;
   dialog: DialogSpec | null;
+  /** The export in progress, finished or failed. */
+  exportRun: { phase: 'idle' | 'running' | 'done' | 'error'; stage: string; percent: number; message: string };
 
   setWorkspace(ws: Workspace): void;
   toggleChopMode(): void;
@@ -95,6 +97,7 @@ export const uiStore = createStore<UiState>()((set) => ({
   backupRev: null,
   blocked: null,
   dialog: null,
+  exportRun: { phase: 'idle', stage: '', percent: 0, message: '' },
 
   setWorkspace: (workspace) => set({ workspace }),
   toggleChopMode: () => set((s) => ({ chopMode: s.chopMode === 'capture' ? 'perform' : 'capture' })),
