@@ -3,7 +3,7 @@ import { MUSICAL_KEYS, TRACK_BPM_MAX, TRACK_BPM_MIN } from '../../model/limits';
 import type { TrackMeta } from '../../model/schema';
 import { useProject } from '../../store/projectStore';
 import { uiStore, useUi } from '../../store/uiStore';
-import { toggleOverlap } from '../../bridge/pads';
+import { findSamples, setTrackPitch, toggleOverlap } from '../../bridge/pads';
 import * as engine from '../../engine';
 import { Toggle } from './ChopEditor';
 import styles from './Chop.module.css';
@@ -102,6 +102,21 @@ export function TrackHeader({ track }: { track: TrackMeta }) {
             </button>
           )}
           <span className={styles.chip}>{formatClock(track.durationSec)}</span>
+          <span className={styles.pitchGroup} role="group" aria-label="Song pitch" title="Moves the pitch of every chop from this song, in semitones. The speed stays the same.">
+            <button className={styles.chip} aria-label="Song pitch down one semitone" disabled={track.pitch <= -12} onClick={() => setTrackPitch(track.id, track.pitch - 1)}>
+              –
+            </button>
+            <button className={styles.chip} aria-label={`Song pitch ${track.pitch} semitones. Click to reset`} onClick={() => setTrackPitch(track.id, 0)}>
+              Pitch {track.pitch > 0 ? '+' : ''}
+              {track.pitch}
+            </button>
+            <button className={styles.chip} aria-label="Song pitch up one semitone" disabled={track.pitch >= 12} onClick={() => setTrackPitch(track.id, track.pitch + 1)}>
+              +
+            </button>
+          </span>
+          <button className={styles.chip} title="Puts eight chops on the pads at random places spread through the song. Click again for a different set." onClick={findSamples}>
+            Find samples
+          </button>
           <span className={`${styles.chip} ${styles.chipSync}`}>Chops sync to {projectBpm}</span>
         </div>
       </div>

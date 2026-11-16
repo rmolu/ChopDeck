@@ -19,6 +19,7 @@ export interface RouterContext {
   channelCount: number;
   pianoRollOpen: boolean;
   selection: 'roll' | 'perf' | null;
+  hasClipboard?: boolean;
 }
 
 export type Action =
@@ -37,7 +38,9 @@ export type Action =
   | { type: 'moveSelected'; target: 'roll' | 'perf'; steps: number }
   | { type: 'transposeSelected'; semitones: number }
   | { type: 'closePianoRoll' }
-  | { type: 'clearSelection' };
+  | { type: 'clearSelection' }
+  | { type: 'copy' }
+  | { type: 'paste' };
 
 export interface Routed {
   action: Action | null;
@@ -65,6 +68,9 @@ export function routeKeyDown(k: KeyInfo, ctx: RouterContext): Routed {
   if (k.meta || k.ctrl) {
     if (k.code === 'KeyZ') return act({ type: k.shift ? 'redo' : 'undo' });
     if (k.code === 'KeyY' && k.ctrl && !k.shift) return act({ type: 'redo' });
+    // Copy and paste notes in Sketch. With nothing selected the browser keeps its own copy.
+    if (ctx.workspace === 'sketch' && !k.shift && k.code === 'KeyC' && ctx.selection) return act({ type: 'copy' });
+    if (ctx.workspace === 'sketch' && !k.shift && k.code === 'KeyV' && ctx.hasClipboard) return act({ type: 'paste' });
     return PASS;
   }
   if (k.alt) return PASS;

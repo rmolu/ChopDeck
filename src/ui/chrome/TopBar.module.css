@@ -386,3 +386,45 @@
 .menuItem:focus-visible {
   background: var(--raised);
 }
+button.bpmNumber {
+  color: inherit;
+  padding: 2px 4px;
+  border-radius: var(--r-small);
+  cursor: text;
+}
+button.bpmNumber:hover:not(:disabled) {
+  background: var(--raised);
+}
+.bpmInput {
+  width: 46px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: var(--r-small);
+  border: 1px solid var(--accent);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  text-align: center;
+}
+button.bpmNumber {
+  color: inherit;
+  padding: 2px 4px;
+  border-radius: var(--r-small);
+  cursor: text;
+}
+button.bpmNumber:hover:not(:disabled) {
+  background: var(--raised);
+}
+.bpmInput {
+  width: 46px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: var(--r-small);
+  border: 1px solid var(--accent);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  text-align: center;
+}

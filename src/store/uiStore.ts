@@ -31,14 +31,19 @@ export interface UiState {
   takeNotes: { triggerId: number; lane: number; start: number; len: number | null }[];
   /** Index of the channel whose piano roll is open (Milestone 7). */
   pianoRoll: number | null;
-  selection: { kind: 'roll' | 'perf'; id: string } | null;
+  /** The selected notes: in the open piano roll, or in the performance. */
+  selection: { kind: 'roll' | 'perf'; ids: string[] } | null;
+  /** Notes copied with Cmd/Ctrl+C. `pastes` counts how often they have been pasted, so each paste lands further along. */
+  clipboard: { kind: 'roll' | 'perf'; notes: unknown[]; pastes: number } | null;
+  /** Which bar (0–3) of the 4-bar pattern the rack shows. The piano roll shows the two bars around it. */
+  rackBar: number;
+  /** MIDI keyboard: not asked yet, connected (with the device names), refused, or not available in this browser. */
+  midi: { state: 'off' | 'on' | 'denied' | 'unsupported'; devices: string[] };
   /** Lowest note shown in the piano roll (a two-octave window). */
   rollLow: number;
   /** Length, in steps, of a note drawn in the piano roll. */
   rollDrawLen: 1 | 2 | 4 | 8;
   rollVelocityLane: boolean;
-  /** The piano roll's grid: 16ths, or triplets (3 or 6 notes per beat). */
-  rollGrid: '1/16' | '1/3' | '1/6';
   /** Which rack is shown in Sketch. */
   rackTab: 'drums' | 'instruments';
   /** Drum rack: steps on/off, or velocity bars. */
@@ -89,7 +94,9 @@ export const uiStore = createStore<UiState>()((set) => ({
   rollLow: 48,
   rollDrawLen: 2,
   rollVelocityLane: false,
-  rollGrid: '1/16',
+  clipboard: null,
+  rackBar: 0,
+  midi: { state: 'off', devices: [] },
   rackTab: 'drums',
   rackView: 'steps',
   sound: { sampleRate: 0, state: 'locked' },

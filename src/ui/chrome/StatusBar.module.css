@@ -89,3 +89,65 @@
   color: oklch(0.16 0.03 25);
   font-weight: 600;
 }
+.midi {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  color: inherit;
+  padding: 2px 6px;
+  border-radius: var(--r-small);
+  max-width: 260px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.midi:hover {
+  color: var(--text);
+  background: var(--raised);
+}
+.midi[data-on='true'] {
+  color: var(--text);
+}
+.midiDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: oklch(0.4 0.008 265);
+  flex: none;
+  opacity: 0.5;
+}
+.midiDot[data-on='true'] {
+  background: var(--led-on);
+}
+.midi {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  color: inherit;
+  padding: 2px 6px;
+  border-radius: var(--r-small);
+  max-width: 260px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.midi:hover {
+  color: var(--text);
+  background: var(--raised);
+}
+.midi[data-on='true'] {
+  color: var(--text);
+}
+.midiDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: oklch(0.4 0.008 265);
+  flex: none;
+  opacity: 0.5;
+}
+.midiDot[data-on='true'] {
+  background: var(--led-on);
+}

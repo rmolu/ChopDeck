@@ -8,16 +8,19 @@ export const loopSteps = (s: EngineSnapshot): number => s.perfBars * STEPS_PER_B
 
 const KIND_ORDER = { drum: 0, pad: 1, click: 2 } as const;
 
-/** Swung start (in steps from the bar start) of the next note on the same channel, looking across the bar line. */
-function nextDrumStart(notes: Note[], current: Note, swing: number): number {
+export const patternSteps = (s: EngineSnapshot): number => s.patternSteps ?? STEPS_PER_BAR;
+
+/** Swung start (in steps from the pattern start) of the next note on the same channel, looking across the repeat. */
+function nextDrumStart(notes: Note[], current: Note, swing: number, len: number): number {
   let later: number | null = null;
   let first = current.step;
   for (const n of notes) {
+    if (n.step >= len) continue;
     if (n.step > current.step && (later === null || n.step < later)) later = n.step;
     if (n.step < first) first = n.step;
   }
   if (later !== null) return later + swingOffset(later, swing);
-  return STEPS_PER_BAR + first + swingOffset(first, swing);
+  return len + first + swingOffset(first, swing);
 }
 
 const byStartLaneId = (a: PerfNote, b: PerfNote): number =>
@@ -34,16 +37,17 @@ export function eventsForWindow(
 ): TimedEvent[] {
   const out: TimedEvent[] = [];
 
-  // Drums: one bar, repeating.
-  const drumPos = mod(windowStep, STEPS_PER_BAR);
+  // Drums and instruments: the pattern (2 or 4 bars), repeating.
+  const patLen = patternSteps(s);
+  const drumPos = mod(windowStep, patLen);
   const barBase = windowStep - drumPos;
   s.channels.forEach((ch, ci) => {
     if (ch.mute) return;
     for (const n of ch.notes) {
-      if (Math.floor(n.step) !== drumPos) continue;
+      if (Math.floor(n.step) !== drumPos || n.step >= patLen) continue;
       // Instruments play chords: every note lasts its drawn length and nothing cuts it.
-      const cutStep = ch.instrument ? null : barBase + nextDrumStart(ch.notes, n, s.swing);
-      const endStep = ch.instrument ? barBase + n.step + n.len : ch.play === 'hold' ? Math.min(barBase + n.step + n.len, cutStep!) : null;
+      const cutStep = ch.instrument ? null : barBase + nextDrumStart(ch.notes, n, s.swing, patLen);
+      const endStep = ch.instrument ? barBase + Math.min(n.step + n.len, patLen) : ch.play === 'hold' ? Math.min(barBase + n.step + n.len, cutStep!) : null;
       out.push({
         kind: 'drum',
         id: `d${ci}:${n.id}@${windowStep}`,

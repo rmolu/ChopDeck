@@ -10,7 +10,7 @@ const INFO: PlanInfo = { padReady: () => true, sound: () => ({ seconds: 0.5, cha
 const swung: MidiOpts = { straight: false };
 type MidiOpts = { straight: boolean };
 
-const track = { id: 't1', audioId: 'a1', title: 'Song', artist: '', fileName: 'song.mp3', durationSec: 60, sampleRate: 44100, bpm: 100, bpmSource: 'manual' as const, key: 'F♯m', sha256: 'x', addedAt: 0 };
+const track = { id: 't1', audioId: 'a1', title: 'Song', artist: '', fileName: 'song.mp3', durationSec: 60, pitch: 0, sampleRate: 44100, bpm: 100, bpmSource: 'manual' as const, key: 'F♯m', sha256: 'x', addedAt: 0 };
 const pad = { name: 'Chop A', trackId: 't1', start: 1, end: 3, pitch: 0, vol: 0.8, hp: 0, lp: 1, attack: 0.04, release: 0.3, mode: 'oneshot' as const, reverse: false, sync: true };
 
 function full(): Project {
@@ -94,7 +94,7 @@ describe('drum and pitched MIDI', () => {
     const m = parseMidi(drumMidi(defaultProject(), 'A', swung)!);
     expect([...new Set(m.notes.map((n) => n.note))].sort()).toEqual([36, 37, 38, 42]);
     expect(m.notes.every((n) => n.dur === 120)).toBe(true); // swing 0: nothing is pushed into its neighbour
-    expect(m.lengthTicks).toBe(1920);
+    expect(m.lengthTicks).toBe(3840); // bars 1–2: what plays before the pattern repeats
   });
 
   it('bakes swing into odd steps, and straight timing leaves them on the grid', () => {
@@ -109,8 +109,8 @@ describe('drum and pitched MIDI', () => {
     hats.forEach((n, i) => i + 1 < hats.length && expect(n.tick + n.dur).toBeLessThanOrEqual(hats[i + 1].tick));
     // Swing 75 on the last step: the note is cut at the bar line, the file stays one bar long.
     const late = parseMidi(drumMidi({ ...p, swing: 75 }, 'A', swung)!);
-    expect(late.lengthTicks).toBe(1920);
-    expect(Math.max(...late.notes.map((n) => n.tick + n.dur))).toBeLessThanOrEqual(1920);
+    expect(late.lengthTicks).toBe(3840);
+    expect(Math.max(...late.notes.map((n) => n.tick + n.dur))).toBeLessThanOrEqual(3840);
   });
 
   it('pitched notes end at their drawn length or at the next note, whichever is first', () => {
@@ -172,7 +172,7 @@ describe('export plan: file names and contents', () => {
       'midi/808_pattern_B.mid',
       'midi/808_pattern_C.mid',
       'midi/808_pattern_D.mid',
-      'midi/performance_4bars.mid',
+      'midi/performance_pattern_A_4bars.mid',
       'preview/late-night-flip_pattern-A_92bpm.wav',
     ]);
     expect(new Set(plan.files.map((f) => f.path)).size).toBe(plan.files.length);

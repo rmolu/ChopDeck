@@ -876,3 +876,11 @@ select.chip {
 .pad[data-dim='true'] {
   opacity: 0.4;
 }
+.pitchGroup {
+  display: inline-flex;
+  gap: 2px;
+}
+.pitchGroup {
+  display: inline-flex;
+  gap: 2px;
+}

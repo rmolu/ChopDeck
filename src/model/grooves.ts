@@ -61,15 +61,19 @@ export function grooveVelocities(rows: string[]): Record<PatternId, number[][]> 
   return { A, B, C, D };
 }
 
-/** Velocities for one channel -> notes at the channel's root. The 808 (channel 5) gets 2-step notes. */
-export function grooveNotes(velocities: number[], pattern: PatternId, channelIndex: number, root: number): Note[] {
+/** Velocities for one bar of one channel -> notes at the channel's root, written into `bars` bars. The 808 (row 4) gets 2-step notes. */
+export function grooveNotes(velocities: number[], pattern: PatternId, row: number, root: number, bars = 1): Note[] {
   const notes: Note[] = [];
-  velocities.forEach((vel, step) => {
-    if (vel > 0) notes.push({ id: `g${pattern}${channelIndex}-${step}`, step, len: channelIndex === 4 ? Math.min(2, 16 - step) : 1, pitch: root, vel });
-  });
-  // A long note never runs into the next one.
+  for (let bar = 0; bar < bars; bar++) {
+    velocities.forEach((vel, i) => {
+      const step = bar * 16 + i;
+      if (vel > 0) notes.push({ id: bar === 0 ? `g${pattern}${row}-${i}` : `g${pattern}${row}-${i}b${bar}`, step, len: row === 4 ? 2 : 1, pitch: root, vel });
+    });
+  }
+  // A long note never runs into the next one, or past the middle or the end of the pattern.
   return notes.map((n, i) => {
     const next = notes[i + 1];
-    return next && n.step + n.len > next.step ? { ...n, len: next.step - n.step } : n;
+    const limit = Math.min(next ? next.step : Infinity, n.step < 32 ? Math.min(32, bars * 16) : bars * 16);
+    return n.step + n.len > limit ? { ...n, len: limit - n.step } : n;
   });
 }

@@ -40,7 +40,7 @@ export function padVoiceParams(
   return {
     ...filterFreqs(pad.hp, pad.lp, sampleRate),
     duration: pad.end - pad.start,
-    rate: semitoneRatio(pad.pitch) * sync,
+    rate: semitoneRatio(pad.pitch + (pad.trackPitch ?? 0)) * sync,
     gain: volGain(pad.vol) * velGain(vel),
     attack: Math.max(MIN_FADE, pad.attack * 0.5),
     releaseSec: Math.max(MIN_FADE, pad.release * 2),
@@ -55,7 +55,7 @@ export function padVoiceParams(
 export function padPlayback(env: VoiceEnv, pad: SnapshotPad, bpm: number, vel: number, sampleRate: number = env.ctx.sampleRate): (Omit<PadVoiceParams, 'time' | 'endTime' | 'cutTime'> & { buffer: AudioBuffer }) | null {
   const params = padVoiceParams(pad, bpm, vel, sampleRate);
   const stretched = env.getStretched?.(pad, bpm);
-  if (stretched) return { ...params, buffer: stretched, offset: 0, duration: stretched.duration, rate: semitoneRatio(pad.pitch) };
+  if (stretched) return { ...params, buffer: stretched, offset: 0, duration: stretched.duration, rate: semitoneRatio(pad.pitch + (pad.trackPitch ?? 0)) };
   const source = padSource(env, pad);
   return source ? { ...params, buffer: source.buffer, offset: source.offset } : null;
 }

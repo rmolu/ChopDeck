@@ -12,6 +12,8 @@ export const trackMetaSchema = z.object({
   artist: z.string(),
   fileName: z.string(),
   durationSec: z.number().positive(),
+  /** Shifts every chop cut from this song, in semitones, without changing its speed. */
+  pitch: z.number().int().min(-12).max(12).default(0),
   sampleRate: z.number().positive(),
   bpm: z.number().positive().nullable(),
   bpmSource: z.enum(['detected', 'manual']),
@@ -39,8 +41,8 @@ export const padSchema = z.object({
 export const noteSchema = z.object({
   id: z.string(),
   /** Where the note starts, in steps (16th notes) from the bar start. Whole numbers on the normal grid; thirds on the triplet grids. */
-  step: z.number().min(0).max(15.999),
-  len: z.number().min(0.1).max(16),
+  step: z.number().min(0).max(63.999),
+  len: z.number().min(0.1).max(32),
   pitch: z.number().int().min(0).max(127),
   vel: z.number().int().min(1).max(127),
 });
@@ -94,13 +96,14 @@ export const exportSettingsSchema = z.object({
   zip: z.boolean().default(true),
 });
 
-export const QUANTIZE_IDS = ['Off', '1/8', '1/16', '1/32', '1/3', '1/6'] as const;
+/** The one grid used for recording, drawing, the piano roll and the rack. b = fraction of a beat, s = fraction of a step (a step is a quarter of a beat). */
+export const QUANTIZE_IDS = ['Off', 'b/2', 'b/3', 'b/4', 'b/6', 's/2', 's/3', 's/4', 's/6'] as const;
 export const SCALE_TYPES = ['off', 'major', 'minor', 'maj-pent', 'min-pent', 'blues', 'dorian', 'harm-minor'] as const;
 /** Scale highlighting in the piano roll: root is 0 (C) to 11 (B). */
 export const scaleSchema = z.object({ root: z.number().int().min(0).max(11).default(0), type: z.enum(SCALE_TYPES).default('off') });
 
 export const projectSchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(2),
   id: z.string(),
   name: z.string().min(1).max(80),
   bpm: z.number().int().min(60).max(180),
@@ -114,12 +117,16 @@ export const projectSchema = z.object({
   kit: z.string(),
   variation: patternIdSchema,
   swing: z.number().min(0).max(75),
-  /** '1/3' and '1/6' are triplet grids: 3 or 6 notes per beat. */
   quantize: z.enum(QUANTIZE_IDS),
-  channels: z.array(channelSchema).min(5).max(11),
+  channels: z.array(channelSchema).min(1).max(11),
+  /** Patterns are 4 bars long. While this is on, bars 1–2 simply play twice and bars 3–4 are not used. */
+  repeatHalf: z.boolean().default(true),
   scale: scaleSchema.default({ root: 0, type: 'off' }),
   perfBars: z.union([z.literal(4), z.literal(8)]),
+  /** The performance of the pattern that is selected now. */
   perfNotes: z.array(perfNoteSchema),
+  /** The performances of the other three patterns, kept while they are not selected. */
+  perfStash: z.record(patternIdSchema, z.array(perfNoteSchema)).default({ A: [], B: [], C: [], D: [] }),
   export: exportSettingsSchema,
 });
 

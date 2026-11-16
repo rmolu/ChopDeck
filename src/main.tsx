@@ -38,6 +38,7 @@ if (params.has('diag') || params.has('proof')) {
         workspace: ui.workspace,
         channelCount: projectStore.getState().project.channels.filter((c) => c.instrument === null).length,
         pianoRollOpen: ui.pianoRoll !== null,
+        hasClipboard: ui.clipboard !== null,
         selection: ui.selection?.kind ?? null,
       };
     }, bridge.runAction, () => uiStore.getState().dialog !== null || uiStore.getState().blocked !== null);

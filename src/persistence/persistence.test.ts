@@ -29,7 +29,7 @@ async function sample(): Promise<{ project: Project; audio: Map<string, db.Audio
     const bytes = bytesOf(n);
     const sha256 = await sha256Hex(bytes);
     audio.set(`audio-${n}`, { bytes, fileName: `Song ${n}.mp3`, mime: 'audio/mpeg', sha256, addedAt: 1 });
-    tracks.push({ id: `t${n}`, audioId: `audio-${n}`, title: `Song ${n}`, artist: '', fileName: `Song ${n}.mp3`, durationSec: 120, sampleRate: 48000, bpm: 90 + n, bpmSource: 'detected', key: null, sha256, addedAt: 1 });
+    tracks.push({ id: `t${n}`, audioId: `audio-${n}`, title: `Song ${n}`, artist: '', fileName: `Song ${n}.mp3`, durationSec: 120, pitch: 0, sampleRate: 48000, bpm: 90 + n, bpmSource: 'detected', key: null, sha256, addedAt: 1 });
   }
   const base = defaultProject();
   const pad = (i: number, trackId: string, pos: number) => capturePad(null, { index: i, trackId, pos, trackBpm: 92, durationSec: 120 });
@@ -62,7 +62,7 @@ describe('schema', () => {
     }
   });
   it('refuses a project made by a newer version, as a separate case', () => {
-    const r = parseProject({ ...defaultProject(), schemaVersion: 2 });
+    const r = parseProject({ ...defaultProject(), schemaVersion: 3 });
     expect(r).toMatchObject({ ok: false, reason: 'newer' });
   });
   it('pulls slightly out-of-range numbers back in range', async () => {
@@ -83,7 +83,7 @@ describe('schema', () => {
       { ...project, pads: project.pads.slice(0, 7) },
       { ...project, pads: [{ ...project.pads[0]!, end: project.pads[0]!.start + 90 }, ...project.pads.slice(1)] },
       { ...project, tracks: [project.tracks[0], project.tracks[0]] },
-      { ...project, channels: project.channels.slice(0, 3) },
+      { ...project, channels: [] },
       { ...project, perfNotes: Array.from({ length: 2001 }, (_, i) => ({ id: `n${i}`, lane: 0, start: 0, len: 1, vel: 100 })) },
       {
         ...project,

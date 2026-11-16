@@ -7,8 +7,8 @@ import { applyGroove, applyKit, hasAnyDrumNotes } from './patterns';
 import { PATTERN_IDS, projectSchema, type Project } from './schema';
 
 /** Drum channels: one note per position (48 covers the finest triplet grid twice over). Instruments: chords. */
-export const MAX_NOTES_PER_PATTERN = 48;
-export const MAX_INSTRUMENT_NOTES = 192;
+export const MAX_NOTES_PER_PATTERN = 400;
+export const MAX_INSTRUMENT_NOTES = 800;
 export const MAX_PERF_NOTES = 2000;
 
 export type ParseResult = { ok: true; project: Project } | { ok: false; reason: 'newer' | 'invalid'; detail: string };
@@ -36,7 +36,7 @@ const KIT_SOUND_ID = /^[a-z0-9-]+\.[a-z0-9-]+@\d+$/;
 
 function checkLimitsAndReferences(p: Project): string | null {
   if (p.tracks.length > MAX_TRACKS) return 'too many songs';
-  if (p.perfNotes.length > MAX_PERF_NOTES) return 'too many performance notes';
+  if (p.perfNotes.length > MAX_PERF_NOTES || Object.values(p.perfStash).some((n) => n.length > MAX_PERF_NOTES)) return 'too many performance notes';
   const trackIds = new Set(p.tracks.map((t) => t.id));
   if (trackIds.size !== p.tracks.length) return 'two songs share an ID';
   if (p.currentTrackId !== null && !trackIds.has(p.currentTrackId)) return 'the current song does not exist';
@@ -57,7 +57,7 @@ function checkLimitsAndReferences(p: Project): string | null {
       if (notes.length > (poly ? MAX_INSTRUMENT_NOTES : MAX_NOTES_PER_PATTERN)) return 'a pattern has too many notes';
       const key = (n: (typeof notes)[number]): string => `${n.step.toFixed(3)}${poly ? `:${n.pitch}` : ''}`;
       if (new Set(notes.map(key)).size !== notes.length) return 'two notes start on the same step';
-      if (notes.some((n) => n.step + n.len > 16.001)) return 'a note runs past the end of the bar';
+      if (notes.some((n) => n.step + n.len > 64.001)) return 'a note runs past the end of the pattern';
     }
   }
   return null;

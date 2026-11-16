@@ -35,7 +35,7 @@ export interface Pad {
   sync: boolean;
 }
 
-export type SnapshotPad = Pad & { audioId: string; trackBpm: number | null; ready: boolean };
+export type SnapshotPad = Pad & { audioId: string; trackBpm: number | null; ready: boolean; /** Semitones applied to the whole song. */ trackPitch?: number };
 
 export interface SnapshotChannel {
   bufferId: string;
@@ -55,6 +55,8 @@ export interface EngineSnapshot {
   metronome: boolean;
   padOverlap: boolean;
   variation: PatternId;
+  /** How many steps of the drum and instrument patterns play before they repeat (default 16: one bar). */
+  patternSteps?: number;
   perfBars: 4 | 8;
   /** Recording grid in steps (2, 1, 0.5, or 4/3 and 2/3 for triplets), or null for quantize Off. */
   quantize: number | null;

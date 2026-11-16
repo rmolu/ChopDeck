@@ -2,7 +2,7 @@
 import { PAD_LABELS } from '../model/pads';
 import { PATTERN_IDS, type Project } from '../model/schema';
 import { APP_VERSION } from '../persistence/backup';
-import { gmNote, isPitched, PAD_BASE_NOTE } from './midi';
+import { gmNote, isPitched, PAD_BASE_NOTE, patternBars } from './midi';
 import { DAWS, dawNoteName, type ExportOptions, type ExportPlan } from './plan';
 
 export interface Normalised {
@@ -101,17 +101,17 @@ export function readmeText(p: Project, o: ExportOptions, plan: ExportPlan, norma
   if (selected('midi').length) {
     add(
       line('midi/drums_pattern_*.mid'),
-      line('               One bar of drums per pattern, General MIDI drum notes.'),
+      line(`               ${patternBars(p)} bars of drums per pattern, General MIDI drum notes.`),
     );
   }
   if (selected('mel').length) {
     add(
       line('midi/{channel}_pattern_*.mid'),
-      line('               One bar per pattern for each pitched channel (for example'),
+      line(`               ${patternBars(p)} bars per pattern for each pitched channel (for example`),
       line('               the 808): real pitches and note lengths.'),
     );
   }
-  if (has('midiPerf')) add(line(`midi/performance_${p.perfBars}bars.mid`), line('               Your recorded pad performance. One MIDI note per pad.'));
+  if (has('midiPerf')) add(line(`midi/performance_pattern_*_${p.perfBars}bars.mid`), line('               Your recorded pad performance for each pattern. One MIDI note per pad.'));
   if (has('preview')) {
     add(
       line('preview/       How the beat sounds in ChopDeck: Pattern ' + p.variation + ' under your'),

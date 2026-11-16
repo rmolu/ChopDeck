@@ -8,7 +8,10 @@
 import { EXTRA_CHANNELS, GROOVES, KITS, MAX_CHANNELS, grooveNotes, grooveVelocities } from './grooves';
 import { PATTERN_IDS, type Channel, type Note, type PatternId, type Project } from './schema';
 
-export const STEPS = 16;
+/** A pattern is four bars. Notes never cross the middle (step 32), so bars 1–2 can repeat on their own. */
+export const STEPS = 64;
+export const HALF = 32;
+const regionEnd = (step: number): number => (step < HALF - 1e-3 ? HALF : STEPS);
 export const DEFAULT_VELOCITY = 100;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -19,7 +22,7 @@ let idCounter = 0;
 export const newNoteId = (): string => `n${Date.now().toString(36)}${(idCounter++).toString(36)}`;
 
 /** The shortest note, in steps. */
-export const MIN_LEN = 0.25;
+export const MIN_LEN = 1 / 6;
 const EPS = 1e-3;
 const round6 = (v: number): number => Math.round(v * 1e6) / 1e6;
 const sameStep = (a: number, b: number): boolean => Math.abs(a - b) < EPS;
@@ -38,20 +41,27 @@ function place(notes: Note[], note: Note, poly = false): Note[] {
   const pitch = clamp(Math.round(note.pitch), 0, 127);
   const rival = (n: Note): boolean => !poly || n.pitch === pitch;
   const others = notes.filter((n) => n.id !== note.id && !(rival(n) && sameStep(n.step, step)));
-  const next = others.filter((n) => rival(n) && n.step > step).sort(byStep)[0];
-  const room = round6((next ? next.step : STEPS) - step);
+  const limit = regionEnd(step);
+  const next = others.filter((n) => rival(n) && n.step > step && n.step < limit).sort(byStep)[0];
+  const room = round6((next ? next.step : limit) - step);
   const placed: Note = { ...note, step, len: clamp(round6(note.len), Math.min(MIN_LEN, room), room), pitch, vel: clamp(Math.round(note.vel), 1, 127) };
   return [...others.map((n) => (rival(n) && n.step < step && n.step + n.len > step + EPS ? { ...n, len: round6(step - n.step) } : n)), placed].sort(byStep);
 }
 
-/** The (first) note starting inside this 16th step. */
-export const noteAt = (notes: Note[], step: number): Note | undefined => notes.find((n) => Math.floor(n.step + EPS) === step);
+const inCell = (n: Note, start: number, grid: number): boolean => n.step >= start - EPS && n.step < start + grid - EPS;
 
-/** Rack click: off -> a new note at the channel's root, one step long, velocity 100. On -> every note starting in that step is removed. */
-export function toggleStep(notes: Note[], step: number, root: number, id: string = newNoteId(), poly = false): Note[] {
-  if (noteAt(notes, step)) return notes.filter((n) => Math.floor(n.step + EPS) !== step);
-  return place(notes, { id, step, len: 1, pitch: root, vel: DEFAULT_VELOCITY }, poly);
+/** The (first) note starting inside this 16th step. */
+export const noteAt = (notes: Note[], step: number): Note | undefined => notes.find((n) => inCell(n, step, 1));
+
+/**
+ * Rack click on the cell that starts at `start` and is `grid` steps wide: empty -> a new note at the
+ * channel's root, one cell long, velocity 100. Lit -> every note starting in the cell is removed.
+ */
+export function toggleCell(notes: Note[], start: number, grid: number, root: number, id: string = newNoteId(), poly = false): Note[] {
+  if (notes.some((n) => inCell(n, start, grid))) return notes.filter((n) => !inCell(n, start, grid));
+  return place(notes, { id, step: start, len: grid, pitch: root, vel: DEFAULT_VELOCITY }, poly);
 }
+export const toggleStep = (notes: Note[], step: number, root: number, id: string = newNoteId(), poly = false): Note[] => toggleCell(notes, step, 1, root, id, poly);
 
 export function setVelocity(notes: Note[], id: string, vel: number): Note[] {
   const v = clamp(Math.round(vel), 1, 127);
@@ -59,11 +69,11 @@ export function setVelocity(notes: Note[], id: string, vel: number): Note[] {
   return notes.map((n) => (n.id === id ? { ...n, vel: v } : n));
 }
 
-/** Velocity view: set the velocity of the notes on this step, or add a note there if the step is empty. */
-export function setStepVelocity(notes: Note[], step: number, vel: number, root: number, id: string = newNoteId(), poly = false): Note[] {
+/** Velocity view: set the velocity of the notes in this cell, or add a note there if the cell is empty. */
+export function setStepVelocity(notes: Note[], step: number, vel: number, root: number, id: string = newNoteId(), poly = false, grid = 1): Note[] {
   const v = clamp(Math.round(vel), 8, 127);
-  const here = notes.filter((n) => Math.floor(n.step + EPS) === step);
-  if (here.length === 0) return place(notes, { id, step, len: 1, pitch: root, vel: v }, poly);
+  const here = notes.filter((n) => inCell(n, step, grid));
+  if (here.length === 0) return place(notes, { id, step, len: grid, pitch: root, vel: v }, poly);
   return here.reduce((list, n) => setVelocity(list, n.id, v), notes);
 }
 
@@ -99,6 +109,26 @@ export function transpose(notes: Note[], id: string, semitones: number, poly = f
   return poly ? place(notes, { ...note, pitch }, true) : notes.map((n) => (n.id === id ? { ...n, pitch } : n));
 }
 
+/** Move several notes together by the same amount. The group keeps its shape; it stops at the edges of its half of the pattern. */
+export function moveNotes(notes: Note[], ids: string[], dStep: number, dPitch: number, poly = false): Note[] {
+  const group = notes.filter((n) => ids.includes(n.id));
+  if (group.length === 0 || (Math.abs(dStep) < EPS && dPitch === 0)) return notes;
+  const lo = Math.min(...group.map((n) => n.step));
+  const hi = Math.max(...group.map((n) => n.step + n.len));
+  const from = lo < HALF - EPS ? 0 : HALF;
+  const to = hi > HALF + EPS ? STEPS : HALF;
+  const d = clamp(dStep, from - lo, to - hi);
+  const dp = clamp(dPitch, -Math.min(...group.map((n) => n.pitch)), 127 - Math.max(...group.map((n) => n.pitch)));
+  return group.reduce((list, n) => place(list, { ...n, step: n.step + d, pitch: n.pitch + dp }, poly), notes.filter((n) => !ids.includes(n.id)));
+}
+
+/** Add ready-made notes (paste). Each one follows the usual rules as it lands. */
+export const addNotes = (notes: Note[], added: Note[], poly = false): Note[] => added.reduce((list, n) => place(list, n, poly), notes);
+
+export function deleteNotes(notes: Note[], ids: string[]): Note[] {
+  return notes.some((n) => ids.includes(n.id)) ? notes.filter((n) => !ids.includes(n.id)) : notes;
+}
+
 export function deleteNote(notes: Note[], id: string): Note[] {
   return notes.some((n) => n.id === id) ? notes.filter((n) => n.id !== id) : notes;
 }
@@ -117,19 +147,25 @@ export interface StepView {
   extra: boolean;
 }
 
-export function rackView(notes: Note[]): StepView[] {
-  const view: StepView[] = Array.from({ length: STEPS }, () => ({ vel: 0, pitch: null, covered: false, extra: false }));
+/** What the rack shows for `count` cells of `grid` steps each, starting at step `from`. */
+export function rackCells(notes: Note[], from: number, count: number, grid: number): StepView[] {
+  const view: StepView[] = Array.from({ length: count }, () => ({ vel: 0, pitch: null, covered: false, extra: false }));
   for (const n of notes) {
-    const at = Math.min(STEPS - 1, Math.floor(n.step + EPS));
-    const cell = view[at];
-    // More than one note in the step (a chord or a triplet roll), or a note that is off the 16th grid.
-    if (cell.vel > 0 || !sameStep(n.step, at)) cell.extra = true;
-    if (n.vel > cell.vel) cell.vel = n.vel;
-    if (cell.pitch === null) cell.pitch = n.pitch;
-    for (let k = at + 1; k < n.step + n.len - EPS && k < STEPS; k++) view[k].covered = true;
+    const at = Math.floor((n.step - from) / grid + EPS);
+    const end = (n.step + n.len - from) / grid;
+    if (at >= 0 && at < count) {
+      const cell = view[at];
+      // More than one note in the cell (a chord or a roll), or a note that is off this grid.
+      if (cell.vel > 0 || !sameStep(n.step, from + at * grid)) cell.extra = true;
+      if (n.vel > cell.vel) cell.vel = n.vel;
+      if (cell.pitch === null) cell.pitch = n.pitch;
+    }
+    for (let k = Math.max(0, at + 1); k < end - EPS && k < count; k++) view[k].covered = true;
   }
   return view;
 }
+/** The first bar on the 16th grid. */
+export const rackView = (notes: Note[]): StepView[] => rackCells(notes, 0, 16, 1);
 
 /** Instrument channels play chords. */
 export const isPoly = (ch: Pick<Channel, 'instrument'>): boolean => ch.instrument !== null;
@@ -152,10 +188,14 @@ export function editNotes(p: Project, channelIndex: number, change: (notes: Note
   });
 }
 
-export const setChannel = (p: Project, channelIndex: number, patch: Partial<Pick<Channel, 'vol' | 'mute' | 'root' | 'play' | 'instrument' | 'sampleName'>>): Project =>
+export const setChannel = (p: Project, channelIndex: number, patch: Partial<Pick<Channel, 'vol' | 'mute' | 'root' | 'play' | 'instrument' | 'sampleName' | 'name'>>): Project =>
   editChannel(p, channelIndex, (ch) => ((Object.keys(patch) as (keyof typeof patch)[]).some((k) => ch[k] !== patch[k]) ? { ...ch, ...patch } : ch));
 
-/** A groove rewrites the notes of channels 1–5 in all four patterns. Sounds are untouched. */
+/** Grooves and kits are written for these five channels, found by ID so deleting or adding channels never mixes them up. */
+export const CORE_IDS = ['ch-kick', 'ch-snare', 'ch-hat', 'ch-perc', 'ch-808'];
+const CORE_NAMES = ['Kick', 'Snare', 'Hi-hat', 'Perc', '808'];
+
+/** A groove rewrites the notes of the five core channels in all four patterns. Sounds are untouched. */
 export function applyGroove(p: Project, grooveId: string): Project {
   const groove = GROOVES.find((g) => g.id === grooveId);
   if (!groove) return p;
@@ -163,29 +203,78 @@ export function applyGroove(p: Project, grooveId: string): Project {
   return {
     ...p,
     groove: groove.id,
-    channels: p.channels.map((ch, ci) => {
-      if (ci >= 5 || isPoly(ch)) return ch;
+    channels: p.channels.map((ch) => {
+      const row = CORE_IDS.indexOf(ch.id);
+      if (row < 0) return ch;
       const patterns = {} as Record<PatternId, Note[]>;
-      for (const id of PATTERN_IDS) patterns[id] = grooveNotes(velocities[id][ci], id, ci, ch.root);
+      for (const id of PATTERN_IDS) patterns[id] = grooveNotes(velocities[id][row], id, row, ch.root, p.repeatHalf ? 2 : 4);
       return { ...ch, patterns };
     }),
   };
 }
 
-/** A kit rewrites the sounds of channels 1–5, except ones the user swapped. Notes are untouched. */
+/** A kit rewrites the sounds of the five core channels, except ones the user swapped. Notes are untouched. */
 export function applyKit(p: Project, kitId: string): Project {
   const kit = KITS.find((k) => k.id === kitId);
   if (!kit) return p;
   return {
     ...p,
     kit: kit.id,
-    channels: p.channels.map((ch, ci) => {
-      const sound = kit.sounds[ci];
-      if (!sound || ch.custom || isPoly(ch)) return ch;
+    channels: p.channels.map((ch) => {
+      const sound = kit.sounds[CORE_IDS.indexOf(ch.id)];
+      if (!sound || ch.custom) return ch;
       return { ...ch, sound: { kind: 'kit' as const, soundId: sound.soundId }, sampleName: sound.sampleName };
     }),
   };
 }
+
+/**
+ * "Repeat bars 1–2" switch. Turning it off opens bars 3–4 for editing: any channel whose bars 3–4
+ * are empty starts with a copy of its bars 1–2, so nothing changes until you edit. Turning it on
+ * again keeps what is in bars 3–4 but stops playing it.
+ */
+export function setRepeatHalf(p: Project, on: boolean): Project {
+  if (p.repeatHalf === on) return p;
+  if (on) return { ...p, repeatHalf: true };
+  return {
+    ...p,
+    repeatHalf: false,
+    channels: p.channels.map((ch) => {
+      const patterns = { ...ch.patterns };
+      for (const id of PATTERN_IDS) {
+        const notes = patterns[id];
+        if (notes.some((n) => n.step >= HALF)) continue;
+        patterns[id] = [...notes, ...notes.map((n) => ({ ...n, id: `${n.id}~r`, step: round6(n.step + HALF) }))];
+      }
+      return { ...ch, patterns };
+    }),
+  };
+}
+
+/** Right-click on a channel's light: hear only this channel. If it already is the only one on, switch everything back on. */
+export function soloChannel(p: Project, index: number): Project {
+  if (!p.channels[index]) return p;
+  const alone = p.channels.every((c, i) => (i === index ? !c.mute : c.mute));
+  return { ...p, channels: p.channels.map((c, i) => ({ ...c, mute: alone ? false : i !== index })) };
+}
+
+/** Delete a channel and its notes. The last channel cannot be deleted. */
+export function removeChannel(p: Project, index: number): Project {
+  return p.channels[index] && p.channels.length > 1 ? { ...p, channels: p.channels.filter((_, i) => i !== index) } : p;
+}
+
+export function renameChannel(p: Project, index: number, raw: string): Project {
+  const name = raw.replace(/\s+/g, ' ').trim().slice(0, 24);
+  return name ? setChannel(p, index, { name }) : p;
+}
+
+/** Choosing another pattern (A–D) also brings up that pattern's performance. */
+export function switchVariation(p: Project, variation: PatternId): Project {
+  if (p.variation === variation) return p;
+  return { ...p, variation, perfNotes: p.perfStash[variation] ?? [], perfStash: { ...p.perfStash, [p.variation]: p.perfNotes, [variation]: [] } };
+}
+/** The performance of any pattern, selected or not. */
+export const perfNotesOf = (p: Pick<Project, 'variation' | 'perfNotes' | 'perfStash'>, id: PatternId): Project['perfNotes'] => (id === p.variation ? p.perfNotes : (p.perfStash[id] ?? []));
 
 export const MAX_INSTRUMENTS = 4;
 
@@ -203,13 +292,27 @@ const emptyChannel = (id: string, name: string, soundId: string, sampleName: str
   patterns: { A: [], B: [], C: [], D: [] },
 });
 
-/** "+ Add channel": Clap, then Open hat, up to seven drum channels. Drum channels stay in front of instruments. */
+/**
+ * "+ Add channel": first brings back any of the five core channels that were deleted (with the
+ * current kit's sound), then Clap, then Open hat. Up to seven drum channels, kept in front of instruments.
+ */
 export function addChannel(p: Project): Project {
   const drums = p.channels.filter((c) => !isPoly(c));
   if (drums.length >= MAX_CHANNELS) return p;
-  const extra = EXTRA_CHANNELS.find((x) => !p.channels.some((c) => c.id === x.id));
-  if (!extra) return p;
-  return { ...p, channels: [...drums, emptyChannel(extra.id, extra.name, extra.soundId, extra.sampleName, null), ...p.channels.filter(isPoly)] };
+  const has = (id: string): boolean => p.channels.some((c) => c.id === id);
+  const kit = KITS.find((k) => k.id === p.kit) ?? KITS[0];
+  const core = CORE_IDS.findIndex((id) => !has(id));
+  let added: Channel | null = null;
+  if (core >= 0) added = { ...emptyChannel(CORE_IDS[core], CORE_NAMES[core], kit.sounds[core].soundId, kit.sounds[core].sampleName, null), play: core === 4 ? 'hold' : 'oneshot' };
+  else {
+    const extra = EXTRA_CHANNELS.find((x) => !has(x.id));
+    if (extra) added = emptyChannel(extra.id, extra.name, extra.soundId, extra.sampleName, null);
+  }
+  if (!added) return p;
+  // Core channels go back in their usual order; extras go after the drums.
+  const order = [...CORE_IDS, ...EXTRA_CHANNELS.map((x) => x.id)];
+  const next = [...drums, added].sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id));
+  return { ...p, channels: [...next, ...p.channels.filter(isPoly)] };
 }
 
 /** "+ Add instrument": a channel played by a built-in instrument, up to four. */
@@ -221,10 +324,10 @@ export function addInstrument(p: Project, preset: { id: string; name: string }):
   return { ...p, channels: [...p.channels, emptyChannel(`ch-inst-${n}`, `Instrument ${n}`, 'inst.none@1', preset.name, preset.id)] };
 }
 
-/** Remove an instrument channel and its notes. Drum channels cannot be removed. */
+/** Remove an instrument channel and its notes. */
 export function removeInstrument(p: Project, channelIndex: number): Project {
   const ch = p.channels[channelIndex];
-  return ch && isPoly(ch) ? { ...p, channels: p.channels.filter((_, i) => i !== channelIndex) } : p;
+  return ch && isPoly(ch) ? removeChannel(p, channelIndex) : p;
 }
 
 /** Swap: a channel plays the user's own sample. Kits no longer change it. Notes are untouched. */

@@ -4,14 +4,22 @@
 // cannot be made) the pad plays the old "vinyl" way: faster or slower, with the pitch moving too.
 import { decodedBytes, type BufferRegistry } from './buffers';
 import { buildReversed } from './reverse';
+import { semitoneRatio } from './math';
 import { needsStretch } from './stretch';
 import type { StretchJob, StretchResult } from './stretchWorker';
 import type { SnapshotPad } from './types';
 
-type PadRef = Pick<SnapshotPad, 'audioId' | 'start' | 'end' | 'sync' | 'trackBpm' | 'reverse' | 'ready'>;
+type PadRef = Pick<SnapshotPad, 'audioId' | 'start' | 'end' | 'sync' | 'trackBpm' | 'trackPitch' | 'reverse' | 'ready'>;
 
 /** How much faster (>1) or slower (<1) a synced pad plays at this project tempo. */
 export const syncSpeed = (pad: Pick<SnapshotPad, 'sync' | 'trackBpm'>, bpm: number): number => (pad.sync && pad.trackBpm ? bpm / pad.trackBpm : 1);
+
+/**
+ * How much shorter (>1) or longer (<1) the stretched copy must be. Tempo sync changes the length;
+ * a song pitch change is made by stretching the other way and then playing faster or slower, so the
+ * pitch moves and the speed does not.
+ */
+export const stretchSpeed = (pad: Pick<SnapshotPad, 'sync' | 'trackBpm' | 'trackPitch'>, bpm: number): number => syncSpeed(pad, bpm) / semitoneRatio(pad.trackPitch ?? 0);
 
 const PREFIX = 'st:';
 const REV_PREFIX = 'st-rev:';
@@ -19,7 +27,7 @@ export const stretchKey = (pad: PadRef, speed: number): string => `${PREFIX}${pa
 
 /** The stretched copy for this pad at this tempo (reversed if the pad is), or undefined if there is none (yet). */
 export function getStretched(buffers: BufferRegistry, pad: PadRef, bpm: number): AudioBuffer | undefined {
-  const speed = syncSpeed(pad, bpm);
+  const speed = stretchSpeed(pad, bpm);
   if (!needsStretch(speed)) return undefined;
   const key = stretchKey(pad, speed);
   const forward = buffers.get(key);
@@ -48,7 +56,7 @@ export class Stretcher {
     const map = new Map<string, { pad: PadRef; speed: number }>();
     for (const pad of pads) {
       if (!pad || !pad.ready) continue;
-      const speed = syncSpeed(pad, bpm);
+      const speed = stretchSpeed(pad, bpm);
       if (needsStretch(speed)) map.set(stretchKey(pad, speed), { pad, speed });
     }
     return map;

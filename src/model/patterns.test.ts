@@ -27,8 +27,8 @@ function expectValid(notes: Note[]): void {
   expect(new Set(notes.map((x) => x.step)).size).toBe(notes.length); // one note per step
   expect(new Set(notes.map((x) => x.id)).size).toBe(notes.length);
   sorted.forEach((x, i) => {
-    expect(Number.isInteger(x.step) && x.step >= 0 && x.step <= 15).toBe(true);
-    expect(x.len >= 0.25 && x.step + x.len <= 16).toBe(true);
+    expect(Number.isInteger(x.step) && x.step >= 0 && x.step <= 63).toBe(true);
+    expect(x.len >= 0.16 && x.step + x.len <= (x.step < 32 ? 32 : 64)).toBe(true); // never across the middle of the pattern
     expect(x.pitch >= 0 && x.pitch <= 127 && x.vel >= 1 && x.vel <= 127).toBe(true);
     if (sorted[i + 1]) expect(x.step + x.len).toBeLessThanOrEqual(sorted[i + 1].step); // no overlap
   });
@@ -56,7 +56,9 @@ describe('patterns: rack edits', () => {
 describe('patterns: piano-roll edits', () => {
   it('drawNote places a note, limited by the next note and the bar end', () => {
     expect(drawNote([n(6)], 4, 65, 4, 'x').find((x) => x.id === 'x')!.len).toBe(2);
-    expect(drawNote([], 14, 65, 8, 'x')[0].len).toBe(2);
+    expect(drawNote([], 30, 65, 8, 'x')[0].len).toBe(2); // stops at the middle of the 4-bar pattern
+    expect(drawNote([], 62, 65, 8, 'x')[0].len).toBe(2); // and at its end
+    expect(drawNote([], 14, 65, 8, 'x')[0].len).toBe(8); // but may cross a bar line
   });
 
   it('drawNote on an occupied step re-pitches that note and keeps its velocity', () => {
@@ -71,14 +73,14 @@ describe('patterns: piano-roll edits', () => {
 
   it('moveNote keeps length where there is room and trims it where there is not', () => {
     expect(moveNote([n(0, 4)], 'n0', 8, 60)[0].len).toBe(4);
-    expect(moveNote([n(0, 4)], 'n0', 14, 60)[0].len).toBe(2);
+    expect(moveNote([n(0, 4)], 'n0', 30, 60)[0].len).toBe(2);
     expect(moveNote([n(0, 4), n(10)], 'n0', 8, 60).find((x) => x.id === 'n0')!.len).toBe(2);
   });
 
   it('resizeNote stops at the next note and at the bar end', () => {
     expect(resizeNote([n(0), n(3)], 'n0', 8).find((x) => x.id === 'n0')!.len).toBe(3);
-    expect(resizeNote([n(12)], 'n12', 9)[0].len).toBe(4);
-    expect(resizeNote([n(0, 4)], 'n0', 0)[0].len).toBe(0.25); // the shortest note; the piano roll itself never asks for less than one grid cell
+    expect(resizeNote([n(28)], 'n28', 9)[0].len).toBe(4);
+    expect(resizeNote([n(0, 4)], 'n0', 0)[0].len).toBeCloseTo(1 / 6, 5); // the shortest note; the piano roll itself never asks for less than one grid cell
   });
 
   it('transpose clamps to the MIDI range; delete and clear remove notes', () => {
@@ -159,8 +161,8 @@ describe('patterns: grooves and kits', () => {
   it('applyGroove fills channels 1–5 in all four patterns with valid notes; 808 notes are 2 steps', () => {
     const p = applyGroove(defaultProject(), 'trap');
     for (const ch of p.channels) for (const id of PATTERN_IDS) expectValid(ch.patterns[id]);
-    expect(p.channels[4].patterns.A.map((x) => [x.step, x.len])).toEqual([[0, 2], [7, 2], [10, 2]]);
-    expect(p.channels[0].patterns.A.map((x) => x.step)).toEqual([0, 7, 10]);
+    expect(p.channels[4].patterns.A.map((x) => [x.step, x.len])).toEqual([[0, 2], [7, 2], [10, 2], [16, 2], [23, 2], [26, 2]]);
+    expect(p.channels[0].patterns.A.map((x) => x.step)).toEqual([0, 7, 10, 16, 23, 26]); // the same bar in bars 1 and 2
     expect(parseProject(p).ok).toBe(true);
   });
 
@@ -182,7 +184,7 @@ describe('patterns: grooves and kits', () => {
       channels: base.channels.map((c, i) => ({ ...c, sampleName: i === 2 ? 'Closed hat' : c.sampleName, patterns: { A: [], B: [], C: [], D: [] } })),
     };
     const r = parseProject(early);
-    expect(r.ok && r.project.channels[0].patterns.A.length).toBe(3);
+    expect(r.ok && r.project.channels[0].patterns.A.length).toBe(6); // the groove's bar, written into bars 1 and 2
     // A project the owner emptied on purpose stays empty.
     const emptied = { ...base, channels: base.channels.map((c) => ({ ...c, patterns: { A: [], B: [], C: [], D: [] } })) };
     const r2 = parseProject(emptied);

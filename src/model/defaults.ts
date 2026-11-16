@@ -23,7 +23,7 @@ export function defaultProject(id = 'project-1'): Project {
 
 function blankProject(id: string): Project {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id,
     name: 'Untitled project',
     bpm: 120,
@@ -37,7 +37,7 @@ function blankProject(id: string): Project {
     kit: 'trap-essentials',
     variation: 'A',
     swing: 0,
-    quantize: '1/16',
+    quantize: 'b/4',
     // Channel order matches the keys Z X C V B.
     channels: [
       channel('ch-kick', 'Kick', 'trap.kick@1', 'Kick', 'oneshot'),
@@ -49,6 +49,8 @@ function blankProject(id: string): Project {
     scale: { root: 0, type: 'off' },
     perfBars: 4,
     perfNotes: [],
+    perfStash: { A: [], B: [], C: [], D: [] },
+    repeatHalf: true,
     export: {
       bitDepth: 24,
       groups: { chops: true, drums: true, midiDrums: true, midiPerf: true, preview: true },

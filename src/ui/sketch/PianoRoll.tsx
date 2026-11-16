@@ -1,29 +1,44 @@
 import { useEffect, useRef } from 'react';
 import * as engine from '../../engine';
-import { clearRoll, drumPress, nudgeRoot, removeInstrumentChannel, ROLL_GRIDS, selectRollNote, setInstrument, setPlayMode, setRollNotes, setScale, togglePianoRoll } from '../../bridge/sketch';
+import {
+  clearRoll,
+  deleteRackChannel,
+  drumPress,
+  nudgeRoot,
+  selectRollNote,
+  selectRollNotes,
+  setInstrument,
+  setPlayMode,
+  setRollNotes,
+  setScale,
+  togglePianoRoll,
+} from '../../bridge/sketch';
+import { GRID_LABELS, gridSteps } from '../../bridge/snapshot';
 import { onFrame } from '../../bridge/visualClock';
-import { deleteNote, drawNote, isPoly, moveNote, newNoteId, noteName, resizeNote, setVelocity, snapDown, snapTo } from '../../model/patterns';
+import { deleteNotes, drawNote, isPoly, moveNotes, newNoteId, noteName, resizeNote, setVelocity, snapDown, snapTo } from '../../model/patterns';
 import { KEY_NAMES, scaleDegree, scaleFromKey, SCALES } from '../../model/scales';
 import type { Note, Scale } from '../../model/schema';
 import { projectStore, useProject } from '../../store/projectStore';
 import { uiStore, useUi } from '../../store/uiStore';
+import { marqueeJustEnded, startMarquee } from './marquee';
 import styles from './Sketch.module.css';
 
 const ROWS = 24;
 const ROW_H = 13;
+/** The roll shows two bars at a time. */
+const SPAN = 32;
 const BLACK = [1, 3, 6, 8, 10];
 const DRAW_LENGTHS: [1 | 2 | 4 | 8, string][] = [
-  [1, '1/16'],
-  [2, '1/8'],
-  [4, '1/4'],
-  [8, '1/2'],
+  [1, '1/4 beat'],
+  [2, '1/2 beat'],
+  [4, '1 beat'],
+  [8, '2 beats'],
 ];
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
 /** Follow the pointer until it is released. The whole drag is one undo step. */
 function drag(onMove: (e: PointerEvent) => void): void {
-  const store = projectStore.getState();
-  store.beginGesture();
+  projectStore.getState().beginGesture();
   const end = (): void => {
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', end);
@@ -42,12 +57,16 @@ export function PianoRoll({ index }: { index: number }) {
   const low = useUi((s) => s.rollLow);
   const drawLen = useUi((s) => s.rollDrawLen);
   const velLane = useUi((s) => s.rollVelocityLane);
-  const selectedId = useUi((s) => (s.selection?.kind === 'roll' ? s.selection.id : null));
-  const gridId = useUi((s) => s.rollGrid);
+  const selected = useUi((s) => (s.selection?.kind === 'roll' ? s.selection.ids : null)) ?? [];
+  const quantize = useProject((s) => s.project.quantize);
+  const repeat = useProject((s) => s.project.repeatHalf);
+  const rackBar = useUi((s) => s.rackBar);
   const scale = useProject((s) => s.project.scale);
   const songKey = useProject((s) => s.project.tracks.find((t) => t.id === s.project.currentTrackId)?.key ?? null);
-  /** Grid size in steps: 1 = a 16th; 4/3 and 2/3 are the triplet grids. */
-  const g = ROLL_GRIDS[gridId];
+  /** Grid size in steps (a step is a quarter of a beat). */
+  const g = gridSteps(quantize);
+  /** First step shown: bars 1–2, or bars 3–4. */
+  const from = repeat ? 0 : Math.floor(rackBar / 2) * SPAN;
   const grid = useRef<HTMLDivElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
 
@@ -57,33 +76,41 @@ export function PianoRoll({ index }: { index: number }) {
       onFrame((pos) => {
         const el = playhead.current;
         if (!el) return;
-        const on = pos.transport === 'loop';
+        const p = projectStore.getState().project;
+        const at = pos.step % (p.repeatHalf ? 32 : 64);
+        const on = pos.transport === 'loop' && at >= from && at < from + SPAN;
         el.style.opacity = on ? '1' : '0';
-        if (on) el.style.left = `${((pos.step % 16) / 16) * 100}%`;
+        if (on) el.style.left = `${((at - from) / SPAN) * 100}%`;
       }),
-    [],
+    [from],
   );
 
   if (!ch) return null;
   const poly = isPoly(ch);
   const high = low + ROWS - 1;
-  const cells = Math.round(16 / g);
   const current = (): Note[] => {
     const p = projectStore.getState().project;
     return p.channels[index]?.patterns[p.variation] ?? [];
   };
+  const selectedNow = (): string[] => {
+    const sel = uiStore.getState().selection;
+    return sel?.kind === 'roll' ? sel.ids : [];
+  };
+  const stepAt = (clientX: number, rect: DOMRect): number => from + ((clientX - rect.left) / rect.width) * SPAN;
 
-  /** Drag a note in time and pitch. Every position is worked out from the notes as they were at the start. */
+  /** Drag a note (and every other selected note with it) in time and pitch, from the notes as they were at the start. */
   const startMove = (e: React.PointerEvent, id: string, original: Note[]): void => {
     const rect = grid.current!.getBoundingClientRect();
     const note = original.find((n) => n.id === id)!;
+    const ids = selectedNow().includes(id) ? selectedNow() : [id];
     const x0 = e.clientX;
     const y0 = e.clientY;
     let lastPitch = note.pitch;
     drag((ev) => {
-      const step = clamp(snapTo(note.step + ((ev.clientX - x0) / rect.width) * 16, g), 0, 16 - g);
-      const pitch = clamp(note.pitch - Math.round((ev.clientY - y0) / ROW_H), 0, 127);
-      setRollNotes(index, moveNote(original, id, step, pitch, poly));
+      const dStep = snapTo(note.step + ((ev.clientX - x0) / rect.width) * SPAN, g) - note.step;
+      const dPitch = -Math.round((ev.clientY - y0) / ROW_H);
+      setRollNotes(index, moveNotes(original, ids, dStep, dPitch, poly));
+      const pitch = clamp(note.pitch + dPitch, 0, 127);
       if (pitch !== lastPitch) {
         lastPitch = pitch;
         drumPress(index, pitch, note.len); // hear the new pitch
@@ -92,43 +119,62 @@ export function PianoRoll({ index }: { index: number }) {
   };
 
   const onGridDown = (e: React.PointerEvent<HTMLDivElement>): void => {
-    if (e.button !== 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const step = clamp(snapDown(((e.clientX - rect.left) / rect.width) * 16, g), 0, 16 - g);
+    if (e.button === 2) {
+      // Right-button drag: a box that selects every note it touches.
+      startMarquee(e, e.currentTarget, styles.marquee, (box) => {
+        const a = from + box.x0 * SPAN;
+        const b = from + box.x1 * SPAN;
+        const top = high - Math.floor((box.y0 * rect.height) / ROW_H);
+        const bottom = high - Math.floor((box.y1 * rect.height - 0.01) / ROW_H);
+        selectRollNotes(current().filter((n) => n.step < b && n.step + n.len > a && n.pitch <= top && n.pitch >= bottom).map((n) => n.id));
+      });
+      return;
+    }
+    if (e.button !== 0) return;
+    const step = clamp(snapDown(stepAt(e.clientX, rect), g), from, from + SPAN - g);
     const pitch = clamp(high - Math.floor((e.clientY - rect.top) / ROW_H), 0, 127);
-    // On the 16th grid the Draw length applies; on a triplet grid a new note is one grid cell long.
-    const drawn = drawNote(current(), step, pitch, g === 1 ? drawLen : g, newNoteId(), poly);
+    // The Draw length applies when it is longer than a grid cell; a new note is never shorter than one cell.
+    const id = newNoteId();
+    const drawn = drawNote(current(), step, pitch, Math.max(g, drawLen), id, poly);
     const note = drawn.find((n) => Math.abs(n.step - step) < 1e-3 && n.pitch === pitch)!;
+    selectRollNote(note.id);
     startMove(e, note.id, drawn);
     setRollNotes(index, drawn);
-    selectRollNote(note.id);
     drumPress(index, pitch, note.len);
   };
 
   const onNoteDown = (e: React.PointerEvent, note: Note): void => {
     e.stopPropagation();
     if (e.button !== 0) return;
-    selectRollNote(note.id);
+    if (e.shiftKey) return selectRollNote(note.id, true);
+    if (!selectedNow().includes(note.id)) selectRollNote(note.id);
     startMove(e, note.id, current());
     drumPress(index, note.pitch, note.len);
   };
 
+  /** Drag the right edge: this note, and every other selected note, gets longer or shorter by the same amount. */
   const onResizeDown = (e: React.PointerEvent, note: Note): void => {
     e.stopPropagation();
     if (e.button !== 0) return;
-    selectRollNote(note.id);
+    if (!selectedNow().includes(note.id)) selectRollNote(note.id);
+    const ids = selectedNow().includes(note.id) ? selectedNow() : [note.id];
     const rect = grid.current!.getBoundingClientRect();
     const original = current();
     drag((ev) => {
-      const len = snapTo(((ev.clientX - rect.left) / rect.width) * 16 - note.step, g);
-      setRollNotes(index, resizeNote(original, note.id, clamp(len, g, 16 - note.step), poly));
+      const d = snapTo(stepAt(ev.clientX, rect) - (note.step + note.len), g);
+      let next = original;
+      for (const n of original) if (ids.includes(n.id)) next = resizeNote(next, n.id, Math.max(g, n.len + d), poly);
+      setRollNotes(index, next);
     });
   };
 
   const remove = (e: React.SyntheticEvent, note: Note): void => {
     e.stopPropagation();
     e.preventDefault();
-    setRollNotes(index, deleteNote(current(), note.id));
+    if (marqueeJustEnded()) return;
+    const ids = selectedNow().includes(note.id) ? selectedNow() : [note.id];
+    setRollNotes(index, deleteNotes(current(), ids));
     selectRollNote(null);
   };
 
@@ -141,20 +187,23 @@ export function PianoRoll({ index }: { index: number }) {
     set(e.clientY);
   };
 
-  const visible = notes.filter((n) => n.pitch >= low && n.pitch <= high);
-  const above = notes.filter((n) => n.pitch > high).length;
-  const below = notes.filter((n) => n.pitch < low).length;
+  const shown = notes.filter((n) => n.step >= from - 1e-3 && n.step < from + SPAN);
+  const visible = shown.filter((n) => n.pitch >= low && n.pitch <= high);
+  const above = shown.filter((n) => n.pitch > high).length;
+  const below = shown.filter((n) => n.pitch < low).length;
   const setUi = uiStore.setState;
+  const left = (step: number): string => `${((step - from) / SPAN) * 100}%`;
+  const song = scaleFromKey(songKey);
 
   return (
     <div className={styles.roll} aria-label={`${ch.name} piano roll`} role="region">
       <div className={styles.rollHead}>
         <span className={styles.rollTitle}>Piano roll</span>
         <span className={styles.cardSub}>
-          {ch.name} · {ch.sampleName} · Pattern {variation}
+          {ch.name} · {ch.sampleName} · Pattern {variation} · Bars {from / 16 + 1}–{from / 16 + 2}
         </span>
         <div className={styles.rollControls}>
-          {poly && (
+          {poly ? (
             <label className={styles.stepper}>
               <span className={styles.headLabel}>Sound</span>
               <select className={styles.select} aria-label="Instrument sound" value={ch.instrument ?? ''} onChange={(e) => setInstrument(index, e.target.value)}>
@@ -165,27 +214,26 @@ export function PianoRoll({ index }: { index: number }) {
                 ))}
               </select>
             </label>
-          )}
-          {!poly && (
-          <div className={styles.seg} role="group" aria-label="Note length mode" title="One-shot: the whole sound plays. Hold: the sound lasts as long as the drawn note.">
-            {(['oneshot', 'hold'] as const).map((m) => (
-              <button key={m} className={styles.segButton} aria-pressed={ch.play === m} onClick={() => setPlayMode(index, m)}>
-                {m === 'oneshot' ? 'One-shot' : 'Hold'}
-              </button>
-            ))}
-          </div>
-          )}
-          {!poly && (
-          <div className={styles.stepper} role="group" aria-label="Root note">
-            <span className={styles.headLabel}>Root</span>
-            <button className={styles.stepperButton} aria-label="Root down" disabled={ch.root <= 24} onClick={() => nudgeRoot(index, -1)}>
-              ‹
-            </button>
-            <span className={styles.rootValue}>{noteName(ch.root)}</span>
-            <button className={styles.stepperButton} aria-label="Root up" disabled={ch.root >= 96} onClick={() => nudgeRoot(index, 1)}>
-              ›
-            </button>
-          </div>
+          ) : (
+            <>
+              <div className={styles.seg} role="group" aria-label="Note length mode" title="One-shot: the whole sound plays. Hold: the sound lasts as long as the drawn note.">
+                {(['oneshot', 'hold'] as const).map((m) => (
+                  <button key={m} className={styles.segButton} aria-pressed={ch.play === m} onClick={() => setPlayMode(index, m)}>
+                    {m === 'oneshot' ? 'One-shot' : 'Hold'}
+                  </button>
+                ))}
+              </div>
+              <div className={styles.stepper} role="group" aria-label="Root note">
+                <span className={styles.headLabel}>Root</span>
+                <button className={styles.stepperButton} aria-label="Root down" disabled={ch.root <= 24} onClick={() => nudgeRoot(index, -1)}>
+                  ‹
+                </button>
+                <span className={styles.rootValue}>{noteName(ch.root)}</span>
+                <button className={styles.stepperButton} aria-label="Root up" disabled={ch.root >= 96} onClick={() => nudgeRoot(index, 1)}>
+                  ›
+                </button>
+              </div>
+            </>
           )}
           <div className={styles.stepper} role="group" aria-label="Octave range">
             <span className={styles.headLabel}>Octave</span>
@@ -199,16 +247,6 @@ export function PianoRoll({ index }: { index: number }) {
               +
             </button>
           </div>
-          <div className={styles.stepper}>
-            <span className={styles.headLabel}>Draw</span>
-            <div className={styles.segWell} role="group" aria-label="Draw length">
-              {DRAW_LENGTHS.map(([len, label]) => (
-                <button key={len} className={styles.segMonoSmall} aria-pressed={drawLen === len} onClick={() => setUi({ rollDrawLen: len })}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
           <button className={styles.toggle} role="switch" aria-checked={velLane} onClick={() => setUi({ rollVelocityLane: !velLane })}>
             Velocity
             <span className={styles.toggleTrack} data-on={velLane}>
@@ -219,7 +257,7 @@ export function PianoRoll({ index }: { index: number }) {
             Clear
           </button>
           {poly && (
-            <button className={styles.smallButton} title="Remove this instrument and its notes (Undo brings it back)" onClick={() => removeInstrumentChannel(index)}>
+            <button className={styles.smallButton} title="Delete this instrument and its notes (Undo brings it back)" onClick={() => deleteRackChannel(index)}>
               Remove
             </button>
           )}
@@ -229,18 +267,15 @@ export function PianoRoll({ index }: { index: number }) {
         </div>
       </div>
       <div className={styles.rollTools}>
+        <span className={styles.rollGridNote} title="Change the grid under Feel on the left. The same grid is used everywhere.">
+          Grid <b>{GRID_LABELS[quantize === 'Off' ? 'b/4' : quantize]}</b>
+        </span>
         <div className={styles.stepper}>
-          <span className={styles.headLabel}>Grid</span>
-          <div className={styles.segWell} role="group" aria-label="Grid">
-            {(
-              [
-                ['1/16', '1/16', 'Sixteenth notes: 4 per beat'],
-                ['1/3', '1/3', 'Triplets: 3 notes per beat'],
-                ['1/6', '1/6', 'Fast triplets: 6 notes per beat'],
-              ] as const
-            ).map(([id, label, title]) => (
-              <button key={id} className={styles.segMonoSmall} aria-pressed={gridId === id} title={title} onClick={() => setUi({ rollGrid: id })}>
-                {label}
+          <span className={styles.headLabel}>Draw</span>
+          <div className={styles.segWell} role="group" aria-label="Length of a new note">
+            {DRAW_LENGTHS.map(([len, label]) => (
+              <button key={len} className={styles.segMonoSmall} aria-pressed={drawLen === len} title={`New notes are ${label} long (never shorter than one grid cell)`} onClick={() => setUi({ rollDrawLen: len })}>
+                {label.replace(' beats', '').replace(' beat', '')}
               </button>
             ))}
           </div>
@@ -261,13 +296,12 @@ export function PianoRoll({ index }: { index: number }) {
               </option>
             ))}
           </select>
-          {scaleFromKey(songKey) && (
-            <button className={styles.smallButton} title="Highlight the scale of the current song's key" onClick={() => setScale(scaleFromKey(songKey)!)}>
+          {song && (
+            <button className={styles.smallButton} title="Highlight the scale of the current song's key" onClick={() => setScale(song)}>
               Use song key ({songKey})
             </button>
           )}
         </div>
-        {scale.type !== 'off' && <span className={styles.rollLegend}>Bright rows are in the scale. Dim rows are outside it.</span>}
       </div>
 
       <div className={styles.rollBody}>
@@ -307,15 +341,12 @@ export function PianoRoll({ index }: { index: number }) {
               />
             );
           })}
+          {/* Lines, strongest first: the bar line, every beat, every grid cell. */}
           <div
             className={styles.rollLines}
-            style={
-              g === 1
-                ? undefined
-                : {
-                    background: `linear-gradient(90deg, oklch(0.36 0.008 265) 1px, transparent 1px) 0 0 / 25% 100%, linear-gradient(90deg, oklch(0.27 0.03 78) 1px, transparent 1px) 0 0 / ${100 / cells}% 100%`,
-                  }
-            }
+            style={{
+              background: `linear-gradient(90deg, oklch(0.62 0.01 265) 1px, transparent 1px) 0 0 / 50% 100%, linear-gradient(90deg, oklch(0.4 0.008 265) 1px, transparent 1px) 0 0 / ${100 / 8}% 100%, linear-gradient(90deg, oklch(0.27 0.008 265) 1px, transparent 1px) 0 0 / ${(g / SPAN) * 100}% 100%`,
+            }}
           />
           {visible.map((n) => (
             <div
@@ -323,16 +354,18 @@ export function PianoRoll({ index }: { index: number }) {
               className={styles.rollNote}
               role="button"
               tabIndex={0}
-              aria-label={`${noteName(n.pitch)}, step ${Number((n.step + 1).toFixed(2))}, ${Number(n.len.toFixed(2))} ${n.len === 1 ? 'step' : 'steps'} long`}
-              data-selected={n.id === selectedId}
+              aria-label={`${noteName(n.pitch)}, bar ${Math.floor(n.step / 16) + 1}, step ${Number(((n.step % 16) + 1).toFixed(2))}, ${Number(n.len.toFixed(2))} ${n.len === 1 ? 'step' : 'steps'} long`}
+              data-selected={selected.includes(n.id)}
               style={{
-                left: `${(n.step / 16) * 100}%`,
+                left: left(n.step),
                 top: (high - n.pitch) * ROW_H,
-                width: `calc(${(n.len / 16) * 100}% - 2px)`,
+                width: `calc(${(n.len / SPAN) * 100}% - 2px)`,
                 background: `oklch(0.82 0.14 78 / ${(0.45 + (0.55 * n.vel) / 127).toFixed(2)})`,
               }}
               onPointerDown={(e) => onNoteDown(e, n)}
-              onFocus={() => selectRollNote(n.id)}
+              onFocus={() => {
+                if (!selectedNow().includes(n.id)) selectRollNote(n.id);
+              }}
               onDoubleClick={(e) => remove(e, n)}
               onContextMenu={(e) => remove(e, n)}
             >
@@ -348,7 +381,7 @@ export function PianoRoll({ index }: { index: number }) {
           <>
             <span className={styles.velLabel}>Vel</span>
             <div className={styles.velLane}>
-              {notes.map((n) => (
+              {shown.map((n) => (
                 <div
                   key={n.id}
                   className={styles.velBar}
@@ -357,8 +390,8 @@ export function PianoRoll({ index }: { index: number }) {
                   aria-valuemin={1}
                   aria-valuemax={127}
                   aria-valuenow={n.vel}
-                  data-selected={n.id === selectedId}
-                  style={{ left: `calc(${(n.step / 16) * 100}% + 2px)`, height: `${(n.vel / 127) * 100}%` }}
+                  data-selected={selected.includes(n.id)}
+                  style={{ left: `calc(${left(n.step)} + 2px)`, height: `${(n.vel / 127) * 100}%` }}
                   onPointerDown={(e) => onVelDown(e, n)}
                 />
               ))}
@@ -367,8 +400,8 @@ export function PianoRoll({ index }: { index: number }) {
         )}
       </div>
       <div className={styles.rollHint}>
-        Click to draw, drag to move, drag a note's right edge to resize, double-click or right-click to delete. ↑ ↓ transposes the selected note.
-        {poly ? ' Notes on the same step make a chord.' : ' These are the same notes as the steps above.'}
+        Click to draw, drag to move, drag a note's right edge to resize. Right-click a note to delete it. Drag with the right button to select several, Shift-click
+        to add one; then move, resize, delete, or copy and paste them (Cmd/Ctrl+C, V).{poly ? ' Notes on the same step make a chord.' : ''}
       </div>
     </div>
   );

@@ -1,8 +1,9 @@
-import { memo, useEffect, useRef } from 'react';
-import { addInstrumentChannel, addRackChannel, drumPress, nextInstrument, setChannelVolume, setRackVelocity, setVariation, swapChannelSound, toggleMute, togglePianoRoll, toggleRackStep } from '../../bridge/sketch';
+import { memo, useEffect, useRef, useState } from 'react';
+import { addInstrumentChannel, addRackChannel, deleteRackChannel, drumPress, nextInstrument, renameRackChannel, setChannelVolume, setRepeat, soloRackChannel, setRackVelocity, setVariation, swapChannelSound, toggleMute, togglePianoRoll, toggleRackStep } from '../../bridge/sketch';
 import { onFrame } from '../../bridge/visualClock';
 import { GROOVES, KITS, MAX_CHANNELS } from '../../model/grooves';
-import { isPoly, MAX_INSTRUMENTS, noteName, rackView } from '../../model/patterns';
+import { rackGrid } from '../../bridge/snapshot';
+import { isPoly, MAX_INSTRUMENTS, noteName, rackCells } from '../../model/patterns';
 import { PATTERN_IDS } from '../../model/schema';
 import { projectStore, useProject } from '../../store/projectStore';
 import { uiStore, useUi } from '../../store/uiStore';
@@ -58,7 +59,8 @@ function Volume({ index, vol, name }: { index: number; vol: number; name: string
   );
 }
 
-const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
+const ChannelRow = memo(function ChannelRow({ index, from, g, cells }: { index: number; from: number; g: number; cells: number }) {
+  const [editing, setEditing] = useState(false);
   const ch = useProject((s) => s.project.channels[index]);
   const notes = useProject((s) => s.project.channels[index]?.patterns[s.project.variation]);
   const hits = useUi((s) => s.drumHits[index]);
@@ -72,7 +74,8 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
   }, [hits, index]);
 
   if (!ch || !notes) return null;
-  const view = rackView(notes);
+  const view = rackCells(notes, from, cells, g);
+  const stepsStyle = { gridTemplateColumns: `repeat(${cells}, minmax(0, 1fr))`, gap: cells > 16 ? 2 : 3 };
   const inst = isPoly(ch);
   const keyLabel = inst ? '' : DRUM_KEY_LABELS[index];
   return (
@@ -83,9 +86,52 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
         data-on={!ch.mute}
         aria-label={`${ch.name}: ${ch.mute ? 'muted' : 'on'}`}
         aria-pressed={!ch.mute}
-        title="Mute"
+        title="Click: mute or unmute. Right-click: hear only this one (right-click again to bring the others back)."
         onClick={() => toggleMute(index)}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          soloRackChannel(index);
+        }}
       />
+      {editing ? (
+        <form
+          className={styles.nameEdit}
+          onSubmit={(e) => {
+            e.preventDefault();
+            renameRackChannel(index, new FormData(e.currentTarget).get('name') as string);
+            setEditing(false);
+          }}
+        >
+          <input
+            className={styles.nameInput}
+            name="name"
+            defaultValue={ch.name}
+            maxLength={24}
+            aria-label={`New name for ${ch.name}`}
+            autoFocus
+            onFocus={(e) => e.currentTarget.select()}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setEditing(false);
+            }}
+          />
+          <button type="submit" className={styles.nameAct} title="Save the name">
+            OK
+          </button>
+          <button
+            type="button"
+            className={styles.nameAct}
+            data-danger="true"
+            title="Delete this channel and its notes (Undo brings it back)"
+            onClick={() => {
+              setEditing(false);
+              deleteRackChannel(index);
+            }}
+          >
+            Delete
+          </button>
+        </form>
+      ) : (
+      <div className={styles.nameWrap}>
       <button
         className={styles.name}
         data-flash-channel={index}
@@ -105,6 +151,11 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
           </span>
         </span>
       </button>
+        <button className={styles.nameMenu} aria-label={`Rename or delete ${ch.name}`} title="Rename or delete" onClick={() => setEditing(true)}>
+          ···
+        </button>
+      </div>
+      )}
       <Volume index={index} vol={ch.vol} name={ch.name} />
       {inst ? (
         <button className={styles.swap} aria-label={`${ch.name}: next instrument sound`} title="Switch to the next instrument sound" onClick={() => nextInstrument(index)}>
@@ -129,14 +180,14 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
           <span />
         </span>
       </button>
-      <div className={styles.steps} data-muted={ch.mute} role="group" aria-label={`${ch.name} steps`}>
+      <div className={styles.steps} style={stepsStyle} data-muted={ch.mute} role="group" aria-label={`${ch.name} steps`}>
         {view.map((s, i) => {
           const on = s.vel > 0;
           if (velocityView) {
             // Click or drag up and down: how hard this step hits. An empty step gets a note.
             const set = (e: React.PointerEvent<HTMLButtonElement>): void => {
               const r = e.currentTarget.getBoundingClientRect();
-              setRackVelocity(index, i, (1 - (e.clientY - r.top) / r.height) * 127);
+              setRackVelocity(index, from + i * g, (1 - (e.clientY - r.top) / r.height) * 127, g);
             };
             return (
               <button
@@ -144,7 +195,7 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
                 className={`${styles.step} ${styles.stepVel}`}
                 data-step={i}
                 data-on="false"
-                data-group={Math.floor(i / 4) % 2}
+                data-group={Math.floor((i * g + 1e-6) / 4) % 2}
                 role="slider"
                 aria-label={`${ch.name} step ${i + 1} velocity`}
                 aria-valuemin={0}
@@ -166,7 +217,7 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
                   const d = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 8 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -8 : 0;
                   if (!d || (!on && d < 0)) return;
                   e.preventDefault();
-                  setRackVelocity(index, i, (on ? s.vel : 92) + d);
+                  setRackVelocity(index, from + i * g, (on ? s.vel : 92) + d, g);
                 }}
               >
                 <span className={styles.stepVelBar} style={{ height: `${(s.vel / 127) * 100}%` }} />
@@ -174,29 +225,29 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
               </button>
             );
           }
-          const label = on && s.pitch !== ch.root ? noteName(s.pitch!) : '';
+          const label = on && cells <= 16 && s.pitch !== ch.root ? noteName(s.pitch!) : '';
           return (
             <button
               key={i}
               className={styles.step}
               data-step={i}
               data-on={on}
-              data-group={Math.floor(i / 4) % 2}
+              data-group={Math.floor((i * g + 1e-6) / 4) % 2}
               aria-label={`${ch.name} step ${i + 1}`}
               aria-pressed={on}
               style={on ? { background: `oklch(0.82 0.14 78 / ${(0.35 + (0.65 * s.vel) / 127).toFixed(2)})` } : undefined}
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
                 e.preventDefault();
-                toggleRackStep(index, i);
+                toggleRackStep(index, from + i * g, g);
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.repeat) toggleRackStep(index, i);
+                if (e.key === 'Enter' && !e.repeat) toggleRackStep(index, from + i * g, g);
               }}
               // Right-click: remove the note on this step (never adds one).
               onContextMenu={(e) => {
                 e.preventDefault();
-                if (on) toggleRackStep(index, i);
+                if (on) toggleRackStep(index, from + i * g, g);
               }}
             >
               {s.covered && <span className={styles.tail} />}
@@ -223,27 +274,39 @@ export function DrumRack() {
   const kit = useProject((s) => KITS.find((k) => k.id === s.project.kit)?.name ?? 'Custom');
   const rackView = useUi((s) => s.rackView);
   const rack = useRef<HTMLDivElement>(null);
+  const quantize = useProject((s) => s.project.quantize);
+  const repeat = useProject((s) => s.project.repeatHalf);
+  const bar = useUi((s) => (s.rackBar));
+  const shownBar = repeat ? Math.min(bar, 1) : bar;
+  const g = rackGrid(quantize);
+  const cells = Math.round(16 / g);
+  const from = shownBar * 16;
 
   // The white ring on the current step, the lit step number, and the flash on channels that hit.
   // Drawing only: reads the engine's position and writes straight to the elements.
   useEffect(() => {
-    let shown = -1;
+    let shown = -2;
+    let lastStep = -1;
     return onFrame((pos) => {
       const el = rack.current;
       if (!el) return;
-      const cur = pos.transport === 'loop' ? Math.floor(pos.step) % 16 : -1;
-      if (cur === shown) return;
-      for (const old of el.querySelectorAll('[data-cur]')) old.removeAttribute('data-cur');
-      if (cur >= 0) {
-        for (const now of el.querySelectorAll(`[data-step="${cur}"]`)) now.setAttribute('data-cur', 'true');
-        const p = projectStore.getState().project;
+      const p = projectStore.getState().project;
+      const len = p.repeatHalf ? 32 : 64;
+      const at = pos.transport === 'loop' ? pos.step % len : -1;
+      const cur = at >= from && at < from + 16 ? Math.floor((at - from) / g + 1e-6) : -1;
+      const step = at < 0 ? -1 : Math.floor(at);
+      if (step !== lastStep && step >= 0) {
         p.channels.forEach((ch, i) => {
-          if (!ch.mute && ch.patterns[p.variation].some((n) => Math.floor(n.step) === cur)) flashChannel(document, i);
+          if (!ch.mute && ch.patterns[p.variation].some((n) => Math.floor(n.step) === step)) flashChannel(document, i);
         });
       }
+      lastStep = step;
+      if (cur === shown) return;
+      for (const old of el.querySelectorAll('[data-cur]')) old.removeAttribute('data-cur');
+      if (cur >= 0) for (const now of el.querySelectorAll(`[data-step="${cur}"]`)) now.setAttribute('data-cur', 'true');
       shown = cur;
     });
-  }, []);
+  }, [from, g]);
 
   return (
     <section className={styles.card} ref={rack} aria-label={tab === 'drums' ? 'Drum rack' : 'Instrument rack'}>
@@ -280,22 +343,57 @@ export function DrumRack() {
           </div>
         </div>
       </div>
+      <div className={styles.rackBars}>
+        <span className={styles.headLabel}>Bar</span>
+        <div className={styles.seg} role="group" aria-label="Bar shown in the rack">
+          {[0, 1, 2, 3].map((b) => (
+            <button
+              key={b}
+              className={styles.patternButton}
+              aria-pressed={shownBar === b}
+              aria-label={`Bar ${b + 1}`}
+              disabled={repeat && b > 1}
+              title={repeat && b > 1 ? 'Bars 3 and 4 repeat bars 1 and 2. Switch "Repeat bars 1–2" off to edit them.' : `Show bar ${b + 1}`}
+              onClick={() => uiStore.setState({ rackBar: b, selection: null })}
+            >
+              {b + 1}
+            </button>
+          ))}
+        </div>
+        <button
+          className={styles.toggle}
+          role="switch"
+          aria-checked={repeat}
+          title="The pattern is 4 bars long. On: bars 1–2 play twice. Off: bars 3–4 can be different."
+          onClick={() => setRepeat(!repeat)}
+        >
+          Repeat bars 1–2
+          <span className={styles.toggleTrack} data-on={repeat}>
+            <span className={styles.toggleDot} />
+          </span>
+        </button>
+        <span className={styles.rackBarsNote}>{repeat ? 'Bars 3–4 play the same as bars 1–2.' : 'Bars 3–4 are their own.'}</span>
+      </div>
       <div className={`${styles.channel} ${styles.rackHead}`} aria-hidden="true">
         <span />
         <span />
         <span className={styles.volLabel}>Vol</span>
         <span />
         <span />
-        <div className={styles.steps}>
-          {Array.from({ length: 16 }, (_, i) => (
-            <span key={i} className={styles.stepNum} data-step={i}>
-              {i % 4 === 0 ? i / 4 + 1 : '·'}
-            </span>
-          ))}
+        <div className={styles.steps} style={{ gridTemplateColumns: `repeat(${cells}, minmax(0, 1fr))`, gap: cells > 16 ? 2 : 3 }}>
+          {Array.from({ length: cells }, (_, i) => {
+            const beat = (i * g) / 4;
+            const onBeat = Math.abs(beat - Math.round(beat)) < 1e-6;
+            return (
+              <span key={i} className={styles.stepNum} data-step={i}>
+                {onBeat ? Math.round(beat) + 1 : '·'}
+              </span>
+            );
+          })}
         </div>
       </div>
       {rows.map((i) => (
-        <ChannelRow key={i} index={i} />
+        <ChannelRow key={i} index={i} from={from} g={g} cells={cells} />
       ))}
       {tab === 'instruments' && instruments === 0 && (
         <div className={styles.rackEmpty}>No instruments yet. Add one, then draw notes and chords in its piano roll.</div>
@@ -315,7 +413,7 @@ export function DrumRack() {
             ? 'Sound switches the instrument. The keyboard icon opens the piano roll, where you can stack notes into chords.'
             : rackView === 'velocity'
             ? 'Click or drag a step up and down to set how hard it hits.'
-            : "Click steps to toggle, right-click to remove. Swap loads your own one-shot. The keyboard icon opens a channel's piano roll for pitch."}
+            : "Click steps to toggle. Right-click a light to solo. ··· renames or deletes a channel. Swap loads your own one-shot. The keyboard icon opens a channel's piano roll for pitch."}
         </span>
       </div>
     </section>

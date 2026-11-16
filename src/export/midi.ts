@@ -2,7 +2,8 @@
 // plays from (engine/timeline.ts), so MIDI lines up with the preview audio.
 import { toSnapshot } from '../bridge/snapshot';
 import { STEPS_PER_BAR } from '../engine/constants';
-import { eventsForWindow } from '../engine/timeline';
+import { eventsForWindow, patternSteps } from '../engine/timeline';
+import { perfNotesOf } from '../model/patterns';
 import { PATTERN_IDS, type Channel, type PatternId, type Project } from '../model/schema';
 
 export const PPQ = 480;
@@ -155,6 +156,10 @@ export function parseMidi(bytes: Uint8Array): ParsedMidi {
   return { ppq, bpm, timeSignature, lengthTicks: tick, notes };
 }
 
+/** Drum and instrument files last as long as the pattern plays before repeating: 2 bars, or 4 with the repeat switch off. */
+export const patternBars = (project: Pick<Project, 'repeatHalf'>): number => (project.repeatHalf ? 2 : 4);
+const patternTicks = (project: Project): number => patternBars(project) * BAR_TICKS;
+
 // ---------- project -> notes ----------
 export interface MidiOptions {
   /** true = notes exactly on the grid; false = swing baked into note positions (matches the preview). */
@@ -175,11 +180,12 @@ function patternNotes(project: Project, pattern: PatternId, opts: MidiOptions): 
   const s = toSnapshot({ ...project, variation: pattern, swing: opts.straight ? 0 : project.swing, perfNotes: [] });
   s.channels = s.channels.map((c) => ({ ...c, mute: false }));
   const out: PatternNote[] = [];
-  for (let w = 0; w < STEPS_PER_BAR; w++) {
+  const len = patternSteps(s);
+  for (let w = 0; w < len; w++) {
     for (const e of eventsForWindow(s, w, { includePerformance: false, includeClick: false })) {
       if (e.kind !== 'drum') continue;
       const drawn = s.channels[e.channel].notes.find((n) => n.id === e.noteId)!;
-      const end = Math.min(drawn.step + drawn.len, e.cutStep ?? STEPS_PER_BAR, STEPS_PER_BAR);
+      const end = Math.min(drawn.step + drawn.len, e.cutStep ?? len, len);
       out.push({ channel: e.channel, tick: Math.round(e.tStep * TICKS_PER_STEP), endTick: Math.round(end * TICKS_PER_STEP), pitch: e.pitch, vel: e.vel });
     }
   }
@@ -192,7 +198,7 @@ export function drumMidi(project: Project, pattern: PatternId, opts: MidiOptions
     .filter((n) => !isPitched(project.channels[n.channel]))
     .map((n) => ({ tick: n.tick, dur: TICKS_PER_STEP, note: gmNote(project.channels[n.channel], n.channel), vel: n.vel, channel: DRUM_MIDI_CHANNEL }));
   if (notes.length === 0) return null;
-  return writeMidi({ bpm: project.bpm, lengthTicks: BAR_TICKS, name: `Drums pattern ${pattern}`, notes });
+  return writeMidi({ bpm: project.bpm, lengthTicks: patternTicks(project), name: `Drums pattern ${pattern}`, notes });
 }
 
 /** `{channel}_pattern_X.mid` for a pitched channel: real pitches and drawn lengths. Null if empty. */
@@ -203,13 +209,13 @@ export function pitchedMidi(project: Project, channelIndex: number, pattern: Pat
     .filter((n) => n.channel === channelIndex)
     .map((n) => ({ tick: n.tick, dur: Math.max(1, n.endTick - n.tick), note: n.pitch, vel: n.vel, channel: 0 }));
   if (notes.length === 0) return null;
-  return writeMidi({ bpm: project.bpm, lengthTicks: BAR_TICKS, name: `${ch.name} pattern ${pattern}`, notes });
+  return writeMidi({ bpm: project.bpm, lengthTicks: patternTicks(project), name: `${ch.name} pattern ${pattern}`, notes });
 }
 
 /** `performance_{n}bars.mid`: pad i -> note 48 + i, as recorded (never swung). Null if empty. */
-export function performanceMidi(project: Project): Uint8Array | null {
+export function performanceMidi(project: Project, pattern: PatternId = project.variation): Uint8Array | null {
   const total = project.perfBars * STEPS_PER_BAR;
-  const notes = project.perfNotes
+  const notes = perfNotesOf(project, pattern)
     .filter((n) => n.start >= 0 && n.start < total)
     .map((n) => ({
       tick: Math.round(n.start * TICKS_PER_STEP),
@@ -219,5 +225,5 @@ export function performanceMidi(project: Project): Uint8Array | null {
       channel: 0,
     }));
   if (notes.length === 0) return null;
-  return writeMidi({ bpm: project.bpm, lengthTicks: total * TICKS_PER_STEP, name: `Performance ${project.perfBars} bars`, notes });
+  return writeMidi({ bpm: project.bpm, lengthTicks: total * TICKS_PER_STEP, name: `Performance ${pattern} ${project.perfBars} bars`, notes });
 }

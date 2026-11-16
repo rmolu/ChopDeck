@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { backToStart, goToWorkspace, record, togglePlay } from '../../bridge/engineBridge';
 import { BPM_MAX, BPM_MIN } from '../../model/limits';
 import { useProject } from '../../store/projectStore';
@@ -6,6 +7,41 @@ import { ProjectMenu } from './ProjectMenu';
 import { ProjectName } from './ProjectName';
 import { TimeDisplay } from './TimeDisplay';
 import styles from './TopBar.module.css';
+
+/** The project tempo: click the number to type a new one (Enter to set, Esc to cancel). */
+function BpmField({ bpm, locked, onSet }: { bpm: number; locked: boolean; onSet(bpm: number): void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const showToast = useUi((s) => s.showToast);
+  if (draft === null) {
+    return (
+      <button className={styles.bpmNumber} title="Click to type a tempo" aria-label={`Tempo ${bpm} BPM. Click to type a new one`} disabled={locked} onClick={() => setDraft(String(bpm))}>
+        {bpm}
+      </button>
+    );
+  }
+  const commit = (): void => {
+    const value = Number(draft);
+    if (draft.trim() !== '' && Number.isFinite(value) && value >= BPM_MIN && value <= BPM_MAX) onSet(Math.round(value));
+    else if (draft.trim() !== '') showToast(`Tempo must be between ${BPM_MIN} and ${BPM_MAX} BPM`, 'dim');
+    setDraft(null);
+  };
+  return (
+    <input
+      className={styles.bpmInput}
+      aria-label="Tempo in BPM"
+      inputMode="numeric"
+      autoFocus
+      value={draft}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => setDraft(e.target.value.replace(/[^0-9.]/g, '').slice(0, 5))}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+        if (e.key === 'Escape') setDraft(null);
+      }}
+      onBlur={commit}
+    />
+  );
+}
 
 const TABS: { id: Workspace; label: string }[] = [
   { id: 'chop', label: 'Chop' },
@@ -96,7 +132,7 @@ export function TopBar() {
             –
           </button>
           <div className={styles.bpmValue} aria-live="polite">
-            <span className={styles.bpmNumber}>{bpm}</span>
+            <BpmField bpm={bpm} locked={recPhase !== 'off'} onSet={setBpm} />
             <span className={styles.unit}>BPM</span>
           </div>
           <button className={styles.bpmStep} aria-label="Faster" disabled={bpm >= BPM_MAX || recPhase !== 'off'} onClick={() => setBpm(bpm + 1)}>

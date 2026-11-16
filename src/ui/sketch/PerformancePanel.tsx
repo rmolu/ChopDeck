@@ -7,14 +7,17 @@ import {
   deleteSelectedPerfNote,
   quantizePerformance,
   selectPerfNote,
+  selectPerfNotes,
   setPerfBars,
   setPerfNotes,
 } from '../../bridge/performance';
-import { QUANTIZE_STEPS } from '../../bridge/snapshot';
+import { setVariation } from '../../bridge/sketch';
+import { GRID_LABELS, gridSteps } from '../../bridge/snapshot';
 import { onFrame } from '../../bridge/visualClock';
 import { PAD_LABELS, padColor } from '../../model/pads';
-import { deletePerfNote, drawPerfNote, movePerfNote, perfPosition, setPerfVelocity } from '../../model/performance';
-import type { PerfNote } from '../../model/schema';
+import { drawPerfNote, movePerfNotes, perfPosition, resizePerfNotes, setPerfVelocity } from '../../model/performance';
+import { PATTERN_IDS, type PerfNote } from '../../model/schema';
+import { marqueeJustEnded, startMarquee } from './marquee';
 import { projectStore, useProject } from '../../store/projectStore';
 import { uiStore, useUi } from '../../store/uiStore';
 import styles from './Sketch.module.css';
@@ -70,13 +73,24 @@ function RecordButton({ bars }: { bars: number }) {
   );
 }
 
-function Footer({ note, grid }: { note: PerfNote | undefined; grid: number | null }) {
+function Footer({ note, grid, count }: { note: PerfNote | undefined; grid: number | null; count: number }) {
   const padName = useProject((s) => (note ? (s.project.pads[note.lane]?.name ?? 'Empty pad') : ''));
+  if (count > 1) {
+    return (
+      <div className={styles.perfFoot}>
+        <span className={styles.footName}>{count} notes selected</span>
+        <span className={styles.perfHint}>Drag to move them together, drag a right edge to resize, Cmd/Ctrl+C then V to copy and paste.</span>
+        <button className={styles.footDelete} onClick={deleteSelectedPerfNote}>
+          Delete
+        </button>
+      </div>
+    );
+  }
   if (!note) {
     return (
       <div className={styles.perfFoot}>
         <span className={styles.perfHint}>
-          Click the grid to draw a note, drag notes to move them, right-click a note to delete it. Press R to record over the loop.
+          Click to draw, drag to move, drag a note's right edge to resize, right-click to delete. Drag with the right button to select several. Press R to record.
         </span>
       </div>
     );
@@ -124,15 +138,21 @@ export function PerformancePanel() {
   const rollOpen = useUi((s) => s.pianoRoll !== null);
   const phase = useUi((s) => s.recPhase);
   const takeNotes = useUi((s) => s.takeNotes);
-  const selectedId = useUi((s) => (s.selection?.kind === 'perf' ? s.selection.id : null));
+  const selectedIds = useUi((s) => (s.selection?.kind === 'perf' ? s.selection.ids : null)) ?? [];
+  const variation = useProject((s) => s.project.variation);
   const perfBars = useProject((s) => s.project.perfBars);
   const quantize = useProject((s) => s.project.quantize);
   const allNotes = useProject((s) => s.project.perfNotes);
   const pads = useProject((s) => s.project.pads);
-  const grid = QUANTIZE_STEPS[quantize];
+  /** The grid for drawing and snapping (a quarter of a beat when recording is set to Free). */
+  const grid = gridSteps(quantize);
   const total = perfBars * 16;
   const notes = allNotes.filter((n) => n.start < total);
-  const selected = notes.find((n) => n.id === selectedId);
+  const selected = selectedIds.length === 1 ? notes.find((n) => n.id === selectedIds[0]) : undefined;
+  const selectedNow = (): string[] => {
+    const sel = uiStore.getState().selection;
+    return sel?.kind === 'perf' ? sel.ids : [];
+  };
   const locked = phase !== 'off';
 
   const roll = useRef<HTMLDivElement>(null);
@@ -170,42 +190,73 @@ export function PerformancePanel() {
 
   const current = (): PerfNote[] => projectStore.getState().project.perfNotes;
 
+  /** Drag a note (and every other selected note with it) in time and lane. */
   const startMove = (e: React.PointerEvent, id: string, original: PerfNote[]): void => {
     const rect = roll.current!.getBoundingClientRect();
     const note = original.find((n) => n.id === id)!;
+    const ids = selectedNow().includes(id) ? selectedNow() : [id];
     const x0 = e.clientX;
     const y0 = e.clientY;
     drag((ev) => {
-      const start = note.start + ((ev.clientX - x0) / rect.width) * total;
-      const lane = note.lane + Math.round((ev.clientY - y0) / (rect.height / 8));
-      setPerfNotes(movePerfNote(original, id, start, lane, grid, total));
+      const target = note.start + ((ev.clientX - x0) / rect.width) * total;
+      const dStart = Math.round(target / grid) * grid - note.start;
+      const dLane = Math.round((ev.clientY - y0) / (rect.height / 8));
+      setPerfNotes(movePerfNotes(original, ids, dStart, dLane, total));
+    });
+  };
+
+  /** Drag the right edge: this note, and every other selected note, gets longer or shorter by the same amount. */
+  const onResizeDown = (e: React.PointerEvent, note: PerfNote): void => {
+    e.stopPropagation();
+    if (e.button !== 0 || locked) return;
+    if (!selectedNow().includes(note.id)) selectPerfNote(note.id);
+    const ids = selectedNow().includes(note.id) ? selectedNow() : [note.id];
+    const rect = roll.current!.getBoundingClientRect();
+    const original = current();
+    drag((ev) => {
+      const end = ((ev.clientX - rect.left) / rect.width) * total;
+      const d = Math.round((end - (note.start + note.len)) / grid) * grid;
+      setPerfNotes(resizePerfNotes(original, ids, d, Math.min(grid, 1), total));
     });
   };
 
   const onGridDown = (e: React.PointerEvent<HTMLDivElement>): void => {
+    if (e.button === 2) {
+      // Right-button drag: a box that selects every note it touches.
+      startMarquee(e, e.currentTarget, styles.marquee, (box) => {
+        const a = box.x0 * total;
+        const b = box.x1 * total;
+        const top = Math.floor(box.y0 * 8);
+        const bottom = Math.min(7, Math.floor(box.y1 * 8 - 1e-6));
+        selectPerfNotes(current().filter((n) => n.start < b && n.start + n.len > a && n.lane >= top && n.lane <= bottom && n.start < total).map((n) => n.id));
+      });
+      return;
+    }
     if (e.button !== 0 || locked) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const lane = clamp(Math.floor(((e.clientY - rect.top) / rect.height) * 8), 0, 7);
     const drawn = drawPerfNote(current(), lane, ((e.clientX - rect.left) / rect.width) * total, grid, total);
     if (!drawn) return uiStore.getState().showToast('The performance is full (2000 notes)', 'dim');
+    selectPerfNote(drawn.id);
     startMove(e, drawn.id, drawn.notes);
     setPerfNotes(drawn.notes);
-    selectPerfNote(drawn.id);
   };
 
   const onNoteDown = (e: React.PointerEvent, note: PerfNote): void => {
     e.stopPropagation();
     if (e.button !== 0) return;
-    selectPerfNote(note.id);
+    if (e.shiftKey) return selectPerfNote(note.id, true);
+    if (!selectedNow().includes(note.id)) selectPerfNote(note.id);
     if (!locked) startMove(e, note.id, current());
   };
 
-  /** Right-click: delete this note. */
+  /** Right-click: delete this note (or every selected note, if it is one of them). */
   const removeNote = (e: React.MouseEvent, note: PerfNote): void => {
     e.preventDefault();
     e.stopPropagation();
-    if (locked) return;
-    setPerfNotes(deletePerfNote(current(), note.id));
+    if (locked || marqueeJustEnded()) return;
+    const ids = selectedNow().includes(note.id) ? selectedNow() : [note.id];
+    setPerfNotes(current().filter((n) => !ids.includes(n.id)));
     selectPerfNote(null);
   };
 
@@ -223,8 +274,16 @@ export function PerformancePanel() {
     <section className={styles.perf} data-collapsed={rollOpen} aria-label="Performance">
       <div className={styles.perfHead}>
         <span className={styles.cardTitle}>Performance</span>
-        <span className={styles.cardSub}>{rollOpen ? 'Collapsed while the piano roll is open. Esc returns to the rack.' : 'Chops played over the drum loop'}</span>
+        <span className={styles.cardSub}>{rollOpen ? 'Collapsed while the piano roll is open. Esc returns to the rack.' : `Chops played over pattern ${variation}`}</span>
         <div className={styles.headRight}>
+          <span className={styles.headLabel}>Pattern</span>
+          <div className={styles.seg} role="group" aria-label="Performance pattern" title="Each pattern has its own performance, drums and instruments">
+            {PATTERN_IDS.map((id) => (
+              <button key={id} className={styles.patternButton} aria-pressed={variation === id} aria-label={`Pattern ${id}`} disabled={locked} onClick={() => setVariation(id)}>
+                {id}
+              </button>
+            ))}
+          </div>
           <div className={styles.seg} role="group" aria-label="Performance length">
             {([4, 8] as const).map((n) => (
               <button key={n} className={styles.segButton} aria-pressed={perfBars === n} disabled={locked} onClick={() => setPerfBars(n)}>
@@ -233,7 +292,7 @@ export function PerformancePanel() {
             ))}
           </div>
           <button className={styles.perfButton} disabled={locked} onClick={quantizePerformance}>
-            Quantize <span className={styles.perfButtonMono}>{quantize === 'Off' ? '1/16' : quantize}</span>
+            Quantize <span className={styles.perfButtonMono}>{GRID_LABELS[quantize === 'Off' ? 'b/4' : quantize]}</span>
           </button>
           <button className={styles.perfButton} disabled={locked} onClick={clearPerformance}>
             Clear
@@ -273,7 +332,7 @@ export function PerformancePanel() {
               <div
                 className={styles.perfLines}
                 style={{
-                  background: `linear-gradient(90deg, oklch(0.36 0.008 265) 1px, transparent 1px) 0 0 / ${100 / perfBars}% 100%, linear-gradient(90deg, oklch(0.25 0.008 265) 1px, transparent 1px) 0 0 / ${100 / (perfBars * 4)}% 100%, linear-gradient(90deg, oklch(0.195 0.006 265) 1px, transparent 1px) 0 0 / ${100 / (grid === 4 / 3 || grid === 2 / 3 ? total / grid : total)}% 100%`,
+                  background: `linear-gradient(90deg, oklch(0.36 0.008 265) 1px, transparent 1px) 0 0 / ${100 / perfBars}% 100%, linear-gradient(90deg, oklch(0.25 0.008 265) 1px, transparent 1px) 0 0 / ${100 / (perfBars * 4)}% 100%, linear-gradient(90deg, oklch(0.195 0.006 265) 1px, transparent 1px) 0 0 / ${100 / (total / Math.max(grid, 0.5))}% 100%`,
                 }}
               />
               {notes.map((n) => (
@@ -283,7 +342,7 @@ export function PerformancePanel() {
                   role="button"
                   tabIndex={0}
                   aria-label={`Pad ${PAD_LABELS[n.lane]}, ${perfPosition(n.start)}, ${Number(n.len.toFixed(2))} steps`}
-                  data-selected={n.id === selectedId}
+                  data-selected={selectedIds.includes(n.id)}
                   style={{
                     left: `${(n.start / total) * 100}%`,
                     width: `calc(${(n.len / total) * 100}% - 1px)`,
@@ -291,9 +350,13 @@ export function PerformancePanel() {
                     background: padColor(n.lane, +(0.4 + (0.6 * n.vel) / 127).toFixed(2)),
                   }}
                   onPointerDown={(e) => onNoteDown(e, n)}
-                  onFocus={() => selectPerfNote(n.id)}
+                  onFocus={() => {
+                    if (!selectedNow().includes(n.id)) selectPerfNote(n.id);
+                  }}
                   onContextMenu={(e) => removeNote(e, n)}
-                />
+                >
+                  <div className={styles.perfResize} onPointerDown={(e) => onResizeDown(e, n)} />
+                </div>
               ))}
               {takeNotes.map((n) => (
                 <div
@@ -301,7 +364,7 @@ export function PerformancePanel() {
                   className={`${styles.perfNote} ${styles.takeNote}`}
                   style={{
                     left: `${(n.start / total) * 100}%`,
-                    width: `calc(${((n.len ?? grid ?? 0.5) / total) * 100}% - 1px)`,
+                    width: `calc(${((n.len ?? grid) / total) * 100}% - 1px)`,
                     top: `calc(${n.lane * 12.5}% + 3px)`,
                     background: padColor(n.lane),
                   }}
@@ -328,13 +391,13 @@ export function PerformancePanel() {
                   aria-valuemin={1}
                   aria-valuemax={127}
                   aria-valuenow={n.vel}
-                  style={{ left: `calc(${(n.start / total) * 100}% + 1px)`, height: `${(n.vel / 127) * 100}%`, background: n.id === selectedId ? 'var(--text)' : padColor(n.lane) }}
+                  style={{ left: `calc(${(n.start / total) * 100}% + 1px)`, height: `${(n.vel / 127) * 100}%`, background: selectedIds.includes(n.id) ? 'var(--text)' : padColor(n.lane) }}
                   onPointerDown={(e) => onVelDown(e, n)}
                 />
               ))}
             </div>
           </div>
-          <Footer note={selected} grid={grid} />
+          <Footer note={selected} grid={grid} count={selectedIds.length} />
         </>
       )}
     </section>

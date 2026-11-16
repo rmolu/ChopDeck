@@ -70,3 +70,36 @@ export function padAt(pads: (Pad | null)[], trackId: string, t: number): number 
   }
   return -1;
 }
+
+/**
+ * "Find samples": eight starting points spread through the whole song, one in each eighth of it,
+ * each at a random spot and then pulled onto the nearest clear hit (a sudden rise in loudness)
+ * within a third of a second. `peaks` is the waveform data (0–1, `perSec` values per second).
+ */
+export function findSamplePositions(peaks: ArrayLike<number>, perSec: number, durationSec: number, chopSec: number, rand: () => number = Math.random): number[] {
+  const usable = Math.max(0, durationSec - chopSec);
+  const out: number[] = [];
+  for (let i = 0; i < PAD_COUNT; i++) {
+    const guess = ((i + rand()) / PAD_COUNT) * usable;
+    const centre = Math.round(guess * perSec);
+    const reach = Math.round(perSec / 3);
+    let best = centre;
+    let bestRise = -Infinity;
+    for (let k = Math.max(4, centre - reach); k <= Math.min(peaks.length - 1, centre + reach); k++) {
+      const before = (peaks[k - 1] + peaks[k - 2] + peaks[k - 3] + peaks[k - 4]) / 4;
+      const rise = peaks[k] - before;
+      if (rise > bestRise) {
+        bestRise = rise;
+        best = k;
+      }
+    }
+    // Start a hair before the hit so its attack is kept.
+    out.push(clamp((bestRise > 0.05 ? best - 1 : centre) / perSec, 0, usable));
+  }
+  return out;
+}
+
+/** Fill all eight pads from those positions. Every pad is new (default settings), one bar long at the song's tempo. */
+export function padsFromPositions(positions: number[], track: { id: string; bpm: number | null; durationSec: number }): (Pad | null)[] {
+  return Array.from({ length: PAD_COUNT }, (_, index) => capturePad(null, { index, trackId: track.id, pos: positions[index] ?? 0, trackBpm: track.bpm, durationSec: track.durationSec }));
+}

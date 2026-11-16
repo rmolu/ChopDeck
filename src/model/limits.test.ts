@@ -15,7 +15,7 @@ const track = (n: number): TrackMeta => ({
   title: `Song ${n}`,
   artist: '',
   fileName: `song${n}.mp3`,
-  durationSec: 60,
+  durationSec: 60, pitch: 0,
   sampleRate: 48000,
   bpm: 120,
   bpmSource: 'detected',

@@ -1,12 +1,12 @@
 // What pressing and releasing a pad does, in each workspace and mode.
 import * as engine from '../engine';
-import { capturePad, PAD_LABELS, padColor, trimPad } from '../model/pads';
+import { CAPTURE_FALLBACK_SEC, capturePad, findSamplePositions, PAD_LABELS, padColor, padsFromPositions, trimPad } from '../model/pads';
 import type { Pad } from '../model/schema';
 import { projectStore } from '../store/projectStore';
 import { uiStore } from '../store/uiStore';
 import { formatSongTime } from '../ui/format';
 import { TriggerMap } from './input';
-import { selectTrack } from './library';
+import { getPeaks, selectTrack } from './library';
 
 export const triggers = new TriggerMap();
 
@@ -119,4 +119,28 @@ export function clearPad(i: number): void {
 
 export function toggleOverlap(): void {
   projectStore.getState().update((p) => ({ ...p, padOverlap: !p.padOverlap }));
+}
+
+/** "Find samples": bind all eight pads to random places spread through the current song. One undo step. */
+export function findSamples(): void {
+  const ui = uiStore.getState();
+  const p = projectStore.getState().project;
+  const track = p.tracks.find((t) => t.id === p.currentTrackId);
+  if (!track) return ui.showToast('Upload a song first', 'dim');
+  const peaks = getPeaks(track.audioId);
+  if (!peaks) return ui.showToast('This song is still loading', 'dim');
+  const chopSec = Math.min(track.bpm ? 240 / track.bpm : CAPTURE_FALLBACK_SEC, track.durationSec);
+  const pads = padsFromPositions(findSamplePositions(peaks.values, peaks.perSec, track.durationSec, chopSec), track);
+  const hadPads = p.pads.some(Boolean);
+  projectStore.getState().update((x) => ({ ...x, pads }));
+  ui.showToast(hadPads ? 'Eight new chops found. Undo brings your old pads back.' : 'Eight chops found. Press A S D F J K L ; to hear them, or Find samples again for a new set.');
+}
+
+/** Shift every chop cut from this song by semitones (−12 to 12) without changing its speed. */
+export function setTrackPitch(trackId: string, pitch: number): void {
+  const value = Math.min(12, Math.max(-12, Math.round(pitch)));
+  projectStore.getState().update((p) => {
+    const t = p.tracks.find((x) => x.id === trackId);
+    return !t || t.pitch === value ? p : { ...p, tracks: p.tracks.map((x) => (x.id === trackId ? { ...x, pitch: value } : x)) };
+  });
 }

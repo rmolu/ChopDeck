@@ -6,9 +6,11 @@ import { projectStore } from '../store/projectStore';
 import { uiStore, type Workspace } from '../store/uiStore';
 import type { Action } from './keyboard';
 import { padPress, padRelease, releaseAllPads, triggers } from './pads';
-import { deleteSelectedPerfNote, nudgeSelectedPerfNote } from './performance';
-import { deleteSelectedRollNote, drumPress, moveSelectedRollNote, togglePianoRoll, transposeSelectedRollNote } from './sketch';
+import { copyPerfNotes, deleteSelectedPerfNote, nudgeSelectedPerfNote, pastePerfNotes } from './performance';
+import { copyRollNotes, deleteSelectedRollNote, drumPress, moveSelectedRollNote, pasteRollNotes, togglePianoRoll, transposeSelectedRollNote } from './sketch';
 import { toSnapshot } from './snapshot';
+import { initMidi } from './midi';
+import { commitTakeNotes, discardTakeNotes, takeNoteCount } from './takeNotes';
 
 const CLICK_SOUNDS = ['click.hi@1', 'click.lo@1'];
 
@@ -40,13 +42,16 @@ export async function startBridge(): Promise<void> {
   );
   engine.on('recEnd', ({ reason, notes, full }) => {
     const ui = uiStore.getState();
+    const played = takeNoteCount();
+    if (reason === 'cancelled' || reason === 'discarded') discardTakeNotes();
     if (reason === 'cancelled') return ui.showToast('Recording cancelled', 'dim');
     if (reason === 'discarded') return;
-    if (notes.length === 0) return ui.showToast('Nothing recorded', 'dim');
+    if (notes.length === 0 && played === 0) return ui.showToast('Nothing recorded', 'dim');
     // The whole take is one undo step. The engine is synced before this returns.
     const bars = projectStore.getState().project.perfBars;
-    projectStore.getState().update((p) => ({ ...p, perfNotes: mergeNotes(p.perfNotes, notes) }));
-    ui.showToast(full ? 'The performance is full (2000 notes). Some notes were not recorded.' : `Recorded ${reason === 'done' ? `${bars} bars` : 'take'} · ${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`, 'record');
+    projectStore.getState().update((p) => commitTakeNotes({ ...p, perfNotes: mergeNotes(p.perfNotes, notes) }));
+    const what = [notes.length ? `${notes.length} pad ${notes.length === 1 ? 'note' : 'notes'}` : '', played ? `${played} drum or instrument ${played === 1 ? 'note' : 'notes'}` : ''].filter(Boolean).join(' and ');
+    ui.showToast(full ? 'The performance is full (2000 notes). Some notes were not recorded.' : `Recorded ${reason === 'done' ? `${bars} bars` : 'take'} · ${what}`, 'record');
   });
   engine.on('interrupted', () => {
     triggers.clear();
@@ -54,6 +59,7 @@ export async function startBridge(): Promise<void> {
     uiStore.getState().showToast('Playback stopped because the browser paused audio. Press Space to play.', 'record');
   });
   refreshSound();
+  void initMidi();
   // Browsers only allow sound after a click or key press.
   const unlock = (): void => {
     void engine.resume().then(refreshSound);
@@ -161,6 +167,10 @@ export function runAction(a: Action): void {
       return a.target === 'roll' ? moveSelectedRollNote(a.steps) : nudgeSelectedPerfNote(a.steps);
     case 'transposeSelected':
       return transposeSelectedRollNote(a.semitones);
+    case 'copy':
+      return void (uiStore.getState().selection?.kind === 'roll' ? copyRollNotes() : copyPerfNotes());
+    case 'paste':
+      return uiStore.getState().clipboard?.kind === 'roll' ? pasteRollNotes() : pastePerfNotes();
   }
 }
 

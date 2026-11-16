@@ -1,12 +1,12 @@
 import { pickGroove, pickKit, setQuantize, setSwing } from '../../bridge/sketch';
+import { GRID_LABELS } from '../../bridge/snapshot';
 import { GROOVES, KITS, parseRow } from '../../model/grooves';
+import type { Project } from '../../model/schema';
 import { projectStore, useProject } from '../../store/projectStore';
 import { useUi } from '../../store/uiStore';
 import styles from './Sketch.module.css';
 
-const QUANTIZE = ['Off', '1/8', '1/16', '1/32', '1/3', '1/6'] as const;
-const QUANTIZE_HELP: Partial<Record<(typeof QUANTIZE)[number], string>> = { '1/3': 'Triplets: 3 notes per beat', '1/6': 'Fast triplets: 6 notes per beat' };
-
+const FRACTIONS = ['2', '3', '4', '6'] as const;
 export function FeelSidebar() {
   const groove = useProject((s) => s.project.groove);
   const kit = useProject((s) => s.project.kit);
@@ -82,14 +82,28 @@ export function FeelSidebar() {
           />
         </label>
         <div className={styles.field}>
-          <span className={styles.fieldTop}>Quantize grid</span>
-          <div className={styles.segFour} style={{ gridTemplateColumns: 'repeat(3, 1fr)' }} role="group" aria-label="Quantize grid">
-            {QUANTIZE.map((q) => (
-              <button key={q} className={styles.segMono} aria-pressed={quantize === q} disabled={locked} title={QUANTIZE_HELP[q]} onClick={() => setQuantize(q)}>
-                {q}
-              </button>
-            ))}
-          </div>
+          <span className={styles.fieldTop}>
+            <span>Grid</span>
+            <button className={styles.gridOff} aria-pressed={quantize === 'Off'} disabled={locked} title="Record exactly as played. Drawing still snaps to 1/4 beat." onClick={() => setQuantize(quantize === 'Off' ? 'b/4' : 'Off')}>
+              Free recording
+            </button>
+          </span>
+          {(['b', 's'] as const).map((unit) => (
+            <div key={unit} className={styles.gridRow}>
+              <span className={styles.gridUnit}>{unit === 'b' ? 'Beat' : 'Step'}</span>
+              <div className={styles.segFour} role="group" aria-label={unit === 'b' ? 'Grid: fractions of a beat' : 'Grid: fractions of a step'}>
+                {FRACTIONS.map((f) => {
+                  const id = `${unit}/${f}` as Project['quantize'];
+                  return (
+                    <button key={id} className={styles.segMono} aria-pressed={quantize === id} disabled={locked} title={GRID_LABELS[id]} onClick={() => setQuantize(id)}>
+                      1/{f}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+          <span className={styles.sideText}>One grid for recording, the piano roll, the performance and the rack. A step is a quarter of a beat.</span>
         </div>
       </section>
     </aside>

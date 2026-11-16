@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { downloadBackup } from '../../bridge/session';
 import { useProject } from '../../store/projectStore';
 import { useUi, type ToastTone, type UiState } from '../../store/uiStore';
+import { connectMidi } from '../../bridge/midi';
 import styles from './StatusBar.module.css';
 
 type Hint = [keys: string, text: string];
@@ -26,6 +27,25 @@ function status(s: Pick<UiState, 'workspace' | 'chopMode' | 'recPhase' | 'pianoR
     return { text, color: s.recPhase !== 'off' ? 'var(--record)' : 'var(--led-on)', hints: [...hints, PANIC] };
   }
   return { text: 'Export', color: 'var(--accent)', hints: [['Space', 'Preview'], ['1 2 3', 'Workspaces'], PANIC] };
+}
+
+/** MIDI keyboard status. Click to connect (the browser may ask for permission). */
+function MidiChip() {
+  const midi = useUi((s) => s.midi);
+  if (midi.state === 'unsupported') return <span title="This browser cannot use MIDI keyboards. Chrome, Edge and Firefox can.">MIDI not available here</span>;
+  const on = midi.state === 'on' && midi.devices.length > 0;
+  const label = on ? midi.devices.join(', ') : midi.state === 'on' ? 'no keyboard found' : midi.state === 'denied' ? 'blocked · try again' : 'connect keyboard';
+  return (
+    <button
+      className={styles.midi}
+      data-on={on}
+      title={on ? 'Your MIDI keyboard plays the instrument whose piano roll is open, or the first instrument. Click to look for keyboards again.' : 'Connect a MIDI keyboard to play the instruments'}
+      onClick={() => void connectMidi()}
+    >
+      <span className={styles.midiDot} data-midi-dot data-on={on} />
+      MIDI · {label}
+    </button>
+  );
 }
 
 export function StatusBar() {
@@ -59,6 +79,8 @@ export function StatusBar() {
         </span>
       ))}
       <span className={styles.right}>
+        <MidiChip />
+        <span>·</span>
         <span>{rate}</span>
         <span>·</span>
         {saveState === 'error' ? (

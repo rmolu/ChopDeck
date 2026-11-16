@@ -4,8 +4,9 @@ import { EXPORT_RATE } from '../engine/constants';
 import { semitoneRatio, stepDur } from '../engine/math';
 import { PAD_LABELS, padColor } from '../model/pads';
 import { PATTERN_IDS, type Channel, type ExportSettings, type Pad, type Project } from '../model/schema';
+import { perfNotesOf } from '../model/patterns';
 import { slugify } from '../persistence/backup';
-import { drumMidi, isPitched, performanceMidi, pitchedMidi } from './midi';
+import { drumMidi, isPitched, patternBars, performanceMidi, pitchedMidi } from './midi';
 
 export type ExportGroupId = 'chops' | 'drums' | 'midiDrums' | 'midiPerf' | 'preview';
 export const GROUP_IDS: ExportGroupId[] = ['chops', 'drums', 'midiDrums', 'midiPerf', 'preview'];
@@ -131,24 +132,26 @@ export function buildPlan(p: Project, o: ExportOptions, info: PlanInfo): ExportP
   });
 
   const midi = { straight: o.straightMidi };
+  const playing = (n: { step: number }): boolean => n.step < patternBars(p) * 16;
   for (const id of PATTERN_IDS) {
     const data = drumMidi(p, id, midi);
     if (!data) continue;
-    const hits = p.channels.filter((c) => !isPitched(c)).reduce((a, c) => a + c.patterns[id].length, 0);
+    const hits = p.channels.filter((c) => !isPitched(c)).reduce((a, c) => a + c.patterns[id].filter(playing).length, 0);
     add({ key: `midi${id}`, group: 'midiDrums', path: `midi/drums_pattern_${id}.mid`, bytes: data.length, meta: count(hits, 'hit'), color: 'var(--accent)', source: { kind: 'data' }, data });
   }
   p.channels.forEach((ch, ci) => {
     for (const id of PATTERN_IDS) {
       const data = pitchedMidi(p, ci, id, midi);
       if (!data) continue;
-      add({ key: `mel${ci}${id}`, group: 'midiDrums', path: `midi/${pitchedMidiName(ch, id)}`, bytes: data.length, meta: count(ch.patterns[id].length, 'note'), color: 'var(--accent)', source: { kind: 'data' }, data });
+      add({ key: `mel${ci}${id}`, group: 'midiDrums', path: `midi/${pitchedMidiName(ch, id)}`, bytes: data.length, meta: count(ch.patterns[id].filter(playing).length, 'note'), color: 'var(--accent)', source: { kind: 'data' }, data });
     }
   });
 
-  const perf = performanceMidi(p);
-  if (perf) {
-    const notes = p.perfNotes.filter((n) => n.start < p.perfBars * 16).length;
-    add({ key: 'perf', group: 'midiPerf', path: `midi/performance_${p.perfBars}bars.mid`, bytes: perf.length, meta: count(notes, 'note'), color: padColor(5), source: { kind: 'data' }, data: perf });
+  for (const id of PATTERN_IDS) {
+    const perf = performanceMidi(p, id);
+    if (!perf) continue;
+    const notes = perfNotesOf(p, id).filter((n) => n.start < p.perfBars * 16).length;
+    add({ key: `perf${id}`, group: 'midiPerf', path: `midi/performance_pattern_${id}_${p.perfBars}bars.mid`, bytes: perf.length, meta: count(notes, 'note'), color: padColor(5), source: { kind: 'data' }, data: perf });
   }
 
   const sec = previewSeconds(p);

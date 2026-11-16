@@ -50,3 +50,18 @@ export const deletePerfNote = (notes: PerfNote[], id: string): PerfNote[] => (no
 export function perfPosition(start: number): string {
   return `Bar ${Math.floor(start / 16) + 1} · Beat ${(Math.floor(start / 4) % 4) + 1} · ${Number(((start % 4) + 1).toFixed(2))}`;
 }
+
+/** Move several notes together by the same amount in time and lane; the group stays inside the loop and the eight lanes. */
+export function movePerfNotes(notes: PerfNote[], ids: string[], dStart: number, dLane: number, total: number): PerfNote[] {
+  const group = notes.filter((n) => ids.includes(n.id));
+  if (group.length === 0) return notes;
+  const d = clamp(dStart, -Math.min(...group.map((n) => n.start)), total - Math.max(...group.map((n) => n.start + n.len)));
+  const dl = clamp(Math.round(dLane), -Math.min(...group.map((n) => n.lane)), 7 - Math.max(...group.map((n) => n.lane)));
+  if (Math.abs(d) < 1e-6 && dl === 0) return notes;
+  return notes.map((n) => (ids.includes(n.id) ? { ...n, start: round3(n.start + d), lane: n.lane + dl } : n));
+}
+
+/** Make several notes longer or shorter by the same amount. */
+export function resizePerfNotes(notes: PerfNote[], ids: string[], dLen: number, min: number, total: number): PerfNote[] {
+  return notes.map((n) => (ids.includes(n.id) ? { ...n, len: round3(clamp(n.len + dLen, min, Math.max(min, total - n.start))) } : n));
+}

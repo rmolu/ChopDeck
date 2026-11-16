@@ -450,6 +450,45 @@ export function drumHit(channel: number, pitch?: number, holdSteps?: number): vo
   };
 }
 
+/** While a take is being recorded: where "now" is in it, in steps (snapped to the grid, or exact). Otherwise null. */
+export function recPosition(quantized = true): number | null {
+  if (!ctx || !take) return null;
+  return take.positionAt(pressTime(), quantized);
+}
+
+// ---------- held instrument notes (MIDI keyboard) ----------
+const heldNotes = new Map<number, { voice: Voice; releaseSec: number }>();
+
+/** Start a note that lasts until noteOff. On a sample channel it simply plays the sample at that pitch. */
+export function noteOn(channel: number, pitch: number, vel: number): number {
+  const id = nextTriggerId++;
+  if (!ctx) return id;
+  const ch = snapshot.channels[channel];
+  const preset = ch?.instrument ? getInstrument(ch.instrument) : undefined;
+  if (!ch) return id;
+  if (!preset) {
+    drumHit(channel, pitch);
+    return id;
+  }
+  const v = Math.min(127, Math.max(1, Math.round(vel)));
+  const t = ctx.currentTime;
+  const voice = startSynthVoice(ctx, master.input, preset, { time: t, pitch, gain: volGain(ch.vol) * velGain(v), velGain: velGain(v), endTime: t + 30, cutTime: null });
+  heldNotes.set(id, { voice, releaseSec: Math.max(0.02, preset.amp.r) });
+  liveSynthVoices.add(voice);
+  voice.onended = () => {
+    liveSynthVoices.delete(voice);
+    heldNotes.delete(id);
+  };
+  return id;
+}
+
+export function noteOff(id: number): void {
+  const h = heldNotes.get(id);
+  if (!h || !ctx) return;
+  heldNotes.delete(id);
+  h.voice.release(ctx.currentTime, h.releaseSec);
+}
+
 // ---------- loop transport ----------
 export function loopStart(): void {
   if (!ctx) return;

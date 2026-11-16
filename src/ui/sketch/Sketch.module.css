@@ -1212,3 +1212,128 @@
 .pianoKey[data-scale='in'] {
   box-shadow: inset 3px 0 0 oklch(0.82 0.14 78 / 0.45);
 }
+.gridRow {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  align-items: center;
+  gap: 6px;
+}
+.gridUnit {
+  font-size: 10px;
+  color: var(--dim);
+  font-family: var(--font-mono);
+}
+.gridOff {
+  font-size: 10px;
+  color: var(--muted);
+  padding: 2px 6px;
+  border-radius: var(--r-small);
+}
+.gridOff[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.marquee {
+  position: absolute;
+  border: 1px solid var(--accent);
+  background: oklch(0.82 0.14 78 / 0.12);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 5;
+}
+.rollGridNote {
+  font-size: 11px;
+  color: var(--dim);
+}
+.rollGridNote b {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+.rackBars {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 0 8px 24px;
+  flex-wrap: wrap;
+}
+.rackBars .toggle {
+  font-size: 11px;
+  gap: 7px;
+  padding: 0;
+  width: auto;
+}
+.rackBarsNote {
+  font-size: 11px;
+  color: var(--dim);
+}
+.patternButton:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.nameWrap {
+  position: relative;
+  min-width: 0;
+  display: grid;
+}
+.nameMenu {
+  position: absolute;
+  right: 3px;
+  top: 4px;
+  width: 20px;
+  height: 24px;
+  border-radius: var(--r-small);
+  color: var(--dim);
+  font-size: 11px;
+  letter-spacing: -1px;
+  opacity: 0;
+}
+.nameWrap:hover .nameMenu,
+.nameMenu:focus-visible {
+  opacity: 1;
+  background: var(--bg);
+}
+.nameMenu:hover {
+  color: var(--text);
+}
+.nameEdit {
+  display: flex;
+  gap: 3px;
+  min-width: 0;
+  height: 32px;
+  align-items: center;
+}
+.nameInput {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: var(--r-small);
+  border: 1px solid var(--accent);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+.nameAct {
+  height: 28px;
+  padding: 0 6px;
+  border-radius: var(--r-small);
+  background: var(--raised);
+  font-size: 10px;
+  color: var(--text);
+  flex: none;
+}
+.nameAct[data-danger='true'] {
+  color: var(--record);
+}
+.perfResize {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+  border-radius: 0 var(--r-chip) var(--r-chip) 0;
+  background: oklch(0.15 0.01 265 / 0.3);
+}

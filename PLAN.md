@@ -680,3 +680,21 @@ None block the build. The two that needed a decision (re-recording, loop pads) a
 ## 14. Immediately after approval
 1. Save this document as `/Users/molu/Projects/ChopDeck/PLAN.md`. No application code.
 2. Stop. The owner starts the build with: *"Read CLAUDE.md and PLAN.md, then build Milestone 0 only."*
+
+
+---
+
+## 15. Owner requests after Milestone 14 (built 15 Nov 2026)
+
+These change earlier sections; where they differ, this section wins.
+
+- **Patterns are 4 bars** (were 1). "Repeat bars 1–2" is on by default: bars 1–2 play twice and bars 3–4 are kept but not played. Off: bars 3–4 are editable (each channel's bars 3–4 start as a copy of its bars 1–2 if empty). Notes never cross the middle of the pattern. `schemaVersion` 2; version-1 projects are upgraded so they sound identical.
+- **One grid** for recording, the performance, the piano roll and the rack: 1/2, 1/3, 1/4, 1/6 of a beat and of a step (a step is a quarter of a beat), plus "Free recording". The rack shows one bar at a time and cannot show cells finer than 1/6 beat; finer grids use the nearest size that fits.
+- **Channels** can be renamed and deleted (the last one cannot); grooves and kits find the five core channels by ID. Right-click on a channel light solos it; again restores all.
+- **Performance** has its own notes per pattern A–D (`perfNotes` = the selected pattern, `perfStash` = the others). Export writes one performance MIDI per pattern.
+- **Selection** is a list: right-button drag draws a selection box in the performance and the piano roll; group move, resize, delete, copy and paste (Cmd/Ctrl+C, V).
+- **Recording** also captures drum keys and MIDI-keyboard notes into the current pattern, written when the take ends, in the same undo step.
+- **MIDI keyboard input** (Web MIDI) plays the channel whose piano roll is open, else the first instrument. Status-bar chip.
+- **Song pitch** (per song, −12…+12 semitones) shifts every chop from that song without changing speed, using the stretcher. The full-song preview is not pitched.
+- **Find samples** fills all eight pads at random places spread through the song (one per eighth), pulled onto nearby hits.
+- **Project BPM** can be typed.

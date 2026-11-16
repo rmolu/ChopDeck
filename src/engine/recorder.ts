@@ -84,6 +84,13 @@ export class Take {
     return (time - this.setup.startTime) / this.setup.stepDur;
   }
 
+  /** Where `time` falls in the take, in steps: snapped to the grid like a pad press, or exact. Null if outside the take. */
+  positionAt(time: number, quantized = true): number | null {
+    const raw = this.stepAt(time);
+    if (quantized) return takeStart(raw, this.setup.total, this.setup.q);
+    return raw < 0 || raw > this.setup.total ? null : raw;
+  }
+
   /** A pad was pressed at `time`. Returns the note's start, or null if it is not part of the take. */
   noteOn(triggerId: number, lane: number, time: number): number | null {
     const raw = this.stepAt(time);

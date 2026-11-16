@@ -162,7 +162,7 @@ export async function uploadFile(file: File): Promise<void> {
     title: titleFromFileName(file.name),
     artist: '',
     fileName: file.name,
-    durationSec: info.durationSec,
+    durationSec: info.durationSec, pitch: 0,
     sampleRate: info.sampleRate,
     bpm: detected === null ? null : Math.round(detected),
     bpmSource: 'detected',
@@ -327,7 +327,7 @@ export async function relinkTrack(trackId: string): Promise<void> {
     const p = projectStore.getState().project;
     projectStore.getState().replace({
       ...p,
-      tracks: p.tracks.map((t) => (t.id === trackId ? { ...t, sha256: hash, fileName: file.name, durationSec: info.durationSec, sampleRate: info.sampleRate } : t)),
+      tracks: p.tracks.map((t) => (t.id === trackId ? { ...t, sha256: hash, fileName: file.name, durationSec: info.durationSec, pitch: 0, sampleRate: info.sampleRate } : t)),
     });
     peaksCache.delete(track.audioId);
     const peaks = await computePeaksInWorker(track.audioId);
