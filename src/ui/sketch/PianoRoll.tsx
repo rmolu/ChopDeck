@@ -119,29 +119,33 @@ export function PianoRoll({ index }: { index: number }) {
   };
 
   const onGridDown = (e: React.PointerEvent<HTMLDivElement>): void => {
+    if (e.button !== 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    if (e.button === 2) {
-      // Right-button drag: a box that selects every note it touches.
-      startMarquee(e, e.currentTarget, styles.marquee, (box) => {
+    const x = e.clientX;
+    const y = e.clientY;
+    // Hold and drag: a box that selects every note it touches. A plain click draws a note.
+    startMarquee(
+      e,
+      e.currentTarget,
+      styles.marquee,
+      (box) => {
         const a = from + box.x0 * SPAN;
         const b = from + box.x1 * SPAN;
         const top = high - Math.floor((box.y0 * rect.height) / ROW_H);
         const bottom = high - Math.floor((box.y1 * rect.height - 0.01) / ROW_H);
         selectRollNotes(current().filter((n) => n.step < b && n.step + n.len > a && n.pitch <= top && n.pitch >= bottom).map((n) => n.id));
-      });
-      return;
-    }
-    if (e.button !== 0) return;
-    const step = clamp(snapDown(stepAt(e.clientX, rect), g), from, from + SPAN - g);
-    const pitch = clamp(high - Math.floor((e.clientY - rect.top) / ROW_H), 0, 127);
-    // The Draw length applies when it is longer than a grid cell; a new note is never shorter than one cell.
-    const id = newNoteId();
-    const drawn = drawNote(current(), step, pitch, Math.max(g, drawLen), id, poly);
-    const note = drawn.find((n) => Math.abs(n.step - step) < 1e-3 && n.pitch === pitch)!;
-    selectRollNote(note.id);
-    startMove(e, note.id, drawn);
-    setRollNotes(index, drawn);
-    drumPress(index, pitch, note.len);
+      },
+      () => {
+        const step = clamp(snapDown(stepAt(x, rect), g), from, from + SPAN - g);
+        const pitch = clamp(high - Math.floor((y - rect.top) / ROW_H), 0, 127);
+        // The Draw length applies when it is longer than a grid cell; a new note is never shorter than one cell.
+        const drawn = drawNote(current(), step, pitch, Math.max(g, drawLen), newNoteId(), poly);
+        const note = drawn.find((n) => Math.abs(n.step - step) < 1e-3 && n.pitch === pitch)!;
+        setRollNotes(index, drawn);
+        selectRollNote(note.id);
+        drumPress(index, pitch, note.len);
+      },
+    );
   };
 
   const onNoteDown = (e: React.PointerEvent, note: Note): void => {
@@ -267,6 +271,21 @@ export function PianoRoll({ index }: { index: number }) {
         </div>
       </div>
       <div className={styles.rollTools}>
+        <div className={styles.seg} role="group" aria-label="Bars shown in the piano roll">
+          {[0, 1].map((page) => (
+            <button
+              key={page}
+              className={styles.segButton}
+              style={{ whiteSpace: 'nowrap' }}
+              aria-pressed={from === page * SPAN}
+              disabled={repeat && page === 1}
+              title={repeat && page === 1 ? 'Bars 3–4 repeat bars 1–2. Switch "Repeat bars 1–2" off (above the rack) to edit them.' : undefined}
+              onClick={() => setUi({ rackBar: page * 2, selection: null })}
+            >
+              Bars {page * 2 + 1}–{page * 2 + 2}
+            </button>
+          ))}
+        </div>
         <span className={styles.rollGridNote} title="Change the grid under Feel on the left. The same grid is used everywhere.">
           Grid <b>{GRID_LABELS[quantize === 'Off' ? 'b/4' : quantize]}</b>
         </span>
@@ -305,6 +324,14 @@ export function PianoRoll({ index }: { index: number }) {
       </div>
 
       <div className={styles.rollBody}>
+        <span />
+        <div className={styles.rollRuler} aria-hidden="true">
+          {Array.from({ length: 8 }, (_, beat) => (
+            <span key={beat} className={styles.rollRulerMark} data-bar={beat % 4 === 0 || undefined} style={{ left: `${(beat / 8) * 100}%` }}>
+              {beat % 4 === 0 ? `Bar ${from / 16 + beat / 4 + 1}` : (beat % 4) + 1}
+            </span>
+          ))}
+        </div>
         <div className={styles.keys}>
           {Array.from({ length: ROWS }, (_, r) => {
             const pitch = high - r;
@@ -345,7 +372,7 @@ export function PianoRoll({ index }: { index: number }) {
           <div
             className={styles.rollLines}
             style={{
-              background: `linear-gradient(90deg, oklch(0.62 0.01 265) 1px, transparent 1px) 0 0 / 50% 100%, linear-gradient(90deg, oklch(0.4 0.008 265) 1px, transparent 1px) 0 0 / ${100 / 8}% 100%, linear-gradient(90deg, oklch(0.27 0.008 265) 1px, transparent 1px) 0 0 / ${(g / SPAN) * 100}% 100%`,
+              background: `linear-gradient(90deg, oklch(0.82 0.14 78 / 0.7) 2px, transparent 2px) 0 0 / 50% 100%, linear-gradient(90deg, oklch(0.4 0.008 265) 1px, transparent 1px) 0 0 / ${100 / 8}% 100%, linear-gradient(90deg, oklch(0.27 0.008 265) 1px, transparent 1px) 0 0 / ${(g / SPAN) * 100}% 100%`,
             }}
           />
           {visible.map((n) => (
@@ -400,7 +427,7 @@ export function PianoRoll({ index }: { index: number }) {
         )}
       </div>
       <div className={styles.rollHint}>
-        Click to draw, drag to move, drag a note's right edge to resize. Right-click a note to delete it. Drag with the right button to select several, Shift-click
+        Click to draw, drag a note to move it, drag its right edge to resize, right-click it to delete. Hold and drag on empty space to select several, Shift-click
         to add one; then move, resize, delete, or copy and paste them (Cmd/Ctrl+C, V).{poly ? ' Notes on the same step make a chord.' : ''}
       </div>
     </div>

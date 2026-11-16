@@ -1,6 +1,7 @@
 // The only file that knows both the store and the engine. It pushes a snapshot to the engine on
 // every project change, forwards engine events to the store, and runs keyboard/button actions.
 import * as engine from '../engine';
+import { channelForDrumKey } from '../model/patterns';
 import { mergeNotes } from '../model/performance';
 import { projectStore } from '../store/projectStore';
 import { uiStore, type Workspace } from '../store/uiStore';
@@ -155,8 +156,10 @@ export function runAction(a: Action): void {
       return padPress(a.pad, a.source, false);
     case 'padUp':
       return padRelease(a.source);
-    case 'drumHit':
-      return drumPress(a.channel);
+    case 'drumHit': {
+      const index = channelForDrumKey(projectStore.getState().project, a.channel);
+      return index >= 0 ? drumPress(index) : undefined;
+    }
     case 'closePianoRoll':
       return togglePianoRoll(null);
     case 'clearSelection':

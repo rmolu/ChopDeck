@@ -1,16 +1,15 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { addInstrumentChannel, addRackChannel, deleteRackChannel, drumPress, nextInstrument, renameRackChannel, setChannelVolume, setRepeat, soloRackChannel, setRackVelocity, setVariation, swapChannelSound, toggleMute, togglePianoRoll, toggleRackStep } from '../../bridge/sketch';
+import { addInstrumentChannel, addRackChannel, deleteRackChannel, drumPress, nextInstrument, renameRackChannel, setChannelVolume, setRepeat, setSwing, soloRackChannel, setRackVelocity, setVariation, swapChannelSound, toggleMute, togglePianoRoll, toggleRackStep } from '../../bridge/sketch';
 import { onFrame } from '../../bridge/visualClock';
 import { GROOVES, KITS, MAX_CHANNELS } from '../../model/grooves';
 import { rackGrid } from '../../bridge/snapshot';
-import { isPoly, MAX_INSTRUMENTS, noteName, rackCells } from '../../model/patterns';
+import { drumKeyLabel, isPoly, MAX_INSTRUMENTS, noteName, rackCells } from '../../model/patterns';
 import { PATTERN_IDS } from '../../model/schema';
 import { projectStore, useProject } from '../../store/projectStore';
 import { uiStore, useUi } from '../../store/uiStore';
 import { PianoRoll } from './PianoRoll';
 import styles from './Sketch.module.css';
 
-export const DRUM_KEY_LABELS = ['Z', 'X', 'C', 'V', 'B', 'N', 'M'];
 
 /** Briefly lighten a drum channel's name button (and its row in the Drum keys list). */
 export function flashChannel(root: ParentNode, channel: number): void {
@@ -59,7 +58,15 @@ function Volume({ index, vol, name }: { index: number; vol: number; name: string
   );
 }
 
-const ChannelRow = memo(function ChannelRow({ index, from, g, cells }: { index: number; from: number; g: number; cells: number }) {
+const GHOST_HELP = 'This repeats bars 1–2. Switch "Repeat bars 1–2" off to edit bars 3–4.';
+/** Four bars side by side. Two bars fill the visible width (more on narrow screens, never squeezed below 16 px a cell). */
+const stepsGrid = (cells: number): React.CSSProperties => ({
+  gridTemplateColumns: `repeat(${cells * 4}, minmax(0, 1fr))`,
+  gap: cells > 16 ? 2 : 3,
+  width: `max(200%, ${cells * 4 * 18}px)`,
+});
+
+const ChannelRow = memo(function ChannelRow({ index, g, cells, repeat, onScroll }: { index: number; g: number; cells: number; repeat: boolean; onScroll(e: React.UIEvent<HTMLDivElement>): void }) {
   const [editing, setEditing] = useState(false);
   const ch = useProject((s) => s.project.channels[index]);
   const notes = useProject((s) => s.project.channels[index]?.patterns[s.project.variation]);
@@ -74,10 +81,13 @@ const ChannelRow = memo(function ChannelRow({ index, from, g, cells }: { index: 
   }, [hits, index]);
 
   if (!ch || !notes) return null;
-  const view = rackCells(notes, from, cells, g);
-  const stepsStyle = { gridTemplateColumns: `repeat(${cells}, minmax(0, 1fr))`, gap: cells > 16 ? 2 : 3 };
+  // All four bars. With "Repeat bars 1–2" on, bars 3–4 show what will play there: a ghost of bars 1–2.
+  const total = cells * 4;
+  const real = rackCells(notes, 0, total, g);
+  const view = repeat ? real.map((c, i) => (i >= cells * 2 ? real[i - cells * 2] : c)) : real;
+  const stepsStyle = stepsGrid(cells);
   const inst = isPoly(ch);
-  const keyLabel = inst ? '' : DRUM_KEY_LABELS[index];
+  const keyLabel = inst ? '' : drumKeyLabel(ch.id);
   return (
     <div className={styles.channelBlock}>
     <div className={styles.channel} ref={row}>
@@ -180,29 +190,36 @@ const ChannelRow = memo(function ChannelRow({ index, from, g, cells }: { index: 
           <span />
         </span>
       </button>
+      <div className={styles.stepsScroll} data-steps-scroll onScroll={onScroll}>
       <div className={styles.steps} style={stepsStyle} data-muted={ch.mute} role="group" aria-label={`${ch.name} steps`}>
         {view.map((s, i) => {
           const on = s.vel > 0;
+          const ghost = repeat && i >= cells * 2;
+          const where = `bar ${Math.floor(i / cells) + 1} step ${(i % cells) + 1}`;
           if (velocityView) {
             // Click or drag up and down: how hard this step hits. An empty step gets a note.
             const set = (e: React.PointerEvent<HTMLButtonElement>): void => {
               const r = e.currentTarget.getBoundingClientRect();
-              setRackVelocity(index, from + i * g, (1 - (e.clientY - r.top) / r.height) * 127, g);
+              setRackVelocity(index, i * g, (1 - (e.clientY - r.top) / r.height) * 127, g);
             };
             return (
               <button
                 key={i}
                 className={`${styles.step} ${styles.stepVel}`}
                 data-step={i}
+                data-ghost={ghost || undefined}
+                data-bar={(i > 0 && i % cells === 0) || undefined}
+                disabled={ghost}
+                title={ghost ? GHOST_HELP : undefined}
                 data-on="false"
                 data-group={Math.floor((i * g + 1e-6) / 4) % 2}
                 role="slider"
-                aria-label={`${ch.name} step ${i + 1} velocity`}
+                aria-label={`${ch.name} ${where} velocity`}
                 aria-valuemin={0}
                 aria-valuemax={127}
                 aria-valuenow={s.vel}
                 onPointerDown={(e) => {
-                  if (e.button !== 0) return;
+                  if (e.button !== 0 || ghost) return;
                   e.preventDefault();
                   e.currentTarget.setPointerCapture(e.pointerId);
                   projectStore.getState().beginGesture();
@@ -215,9 +232,9 @@ const ChannelRow = memo(function ChannelRow({ index, from, g, cells }: { index: 
                 onPointerCancel={() => projectStore.getState().endGesture()}
                 onKeyDown={(e) => {
                   const d = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 8 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -8 : 0;
-                  if (!d || (!on && d < 0)) return;
+                  if (!d || ghost || (!on && d < 0)) return;
                   e.preventDefault();
-                  setRackVelocity(index, from + i * g, (on ? s.vel : 92) + d, g);
+                  setRackVelocity(index, i * g, (on ? s.vel : 92) + d, g);
                 }}
               >
                 <span className={styles.stepVelBar} style={{ height: `${(s.vel / 127) * 100}%` }} />
@@ -231,23 +248,27 @@ const ChannelRow = memo(function ChannelRow({ index, from, g, cells }: { index: 
               key={i}
               className={styles.step}
               data-step={i}
+              data-ghost={ghost || undefined}
+              data-bar={(i > 0 && i % cells === 0) || undefined}
+              disabled={ghost}
+              title={ghost ? GHOST_HELP : undefined}
               data-on={on}
               data-group={Math.floor((i * g + 1e-6) / 4) % 2}
-              aria-label={`${ch.name} step ${i + 1}`}
+              aria-label={`${ch.name} ${where}${ghost ? ' (repeat of bars 1–2)' : ''}`}
               aria-pressed={on}
               style={on ? { background: `oklch(0.82 0.14 78 / ${(0.35 + (0.65 * s.vel) / 127).toFixed(2)})` } : undefined}
               onPointerDown={(e) => {
-                if (e.button !== 0) return;
+                if (e.button !== 0 || ghost) return;
                 e.preventDefault();
-                toggleRackStep(index, from + i * g, g);
+                toggleRackStep(index, i * g, g);
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.repeat) toggleRackStep(index, from + i * g, g);
+                if (e.key === 'Enter' && !e.repeat && !ghost) toggleRackStep(index, i * g, g);
               }}
               // Right-click: remove the note on this step (never adds one).
               onContextMenu={(e) => {
                 e.preventDefault();
-                if (on) toggleRackStep(index, from + i * g, g);
+                if (on && !ghost) toggleRackStep(index, i * g, g);
               }}
             >
               {s.covered && <span className={styles.tail} />}
@@ -256,6 +277,7 @@ const ChannelRow = memo(function ChannelRow({ index, from, g, cells }: { index: 
             </button>
           );
         })}
+      </div>
       </div>
     </div>
     {rollOpen && <PianoRoll index={index} />}
@@ -276,11 +298,25 @@ export function DrumRack() {
   const rack = useRef<HTMLDivElement>(null);
   const quantize = useProject((s) => s.project.quantize);
   const repeat = useProject((s) => s.project.repeatHalf);
-  const bar = useUi((s) => (s.rackBar));
-  const shownBar = repeat ? Math.min(bar, 1) : bar;
+  const swing = useProject((s) => s.project.swing);
   const g = rackGrid(quantize);
   const cells = Math.round(16 / g);
-  const from = shownBar * 16;
+  const [bar, setBar] = useState(0);
+  /** Every row scrolls together: when one moves, the others (and the scrollbar under them) follow. */
+  const onScroll = useRef((e: React.UIEvent<HTMLDivElement>): void => {
+    const left = e.currentTarget.scrollLeft;
+    for (const el of rack.current?.querySelectorAll<HTMLElement>('[data-steps-scroll]') ?? []) if (el !== e.currentTarget && Math.abs(el.scrollLeft - left) > 1) el.scrollLeft = left;
+    const max = e.currentTarget.scrollWidth;
+    if (max > 0) setBar(Math.min(3, Math.round((left / max) * 4)));
+  }).current;
+  const goToBar = (b: number): void => {
+    const el = rack.current?.querySelector<HTMLElement>('[data-steps-scroll]');
+    // Every row is moved at once (a smooth scroll on one row would be cut short by the others following it).
+    if (el) for (const row of rack.current?.querySelectorAll<HTMLElement>('[data-steps-scroll]') ?? []) row.scrollLeft = (el.scrollWidth * b) / 4;
+    setBar(b);
+    // The piano roll shows the two bars around this one (bars 3–4 only once Repeat is off).
+    uiStore.setState({ rackBar: b, selection: null });
+  };
 
   // The white ring on the current step, the lit step number, and the flash on channels that hit.
   // Drawing only: reads the engine's position and writes straight to the elements.
@@ -293,7 +329,8 @@ export function DrumRack() {
       const p = projectStore.getState().project;
       const len = p.repeatHalf ? 32 : 64;
       const at = pos.transport === 'loop' ? pos.step % len : -1;
-      const cur = at >= from && at < from + 16 ? Math.floor((at - from) / g + 1e-6) : -1;
+      // The lit column runs through all four bars, ghost bars included.
+      const cur = pos.transport === 'loop' ? Math.floor((pos.step % 64) / g + 1e-6) : -1;
       const step = at < 0 ? -1 : Math.floor(at);
       if (step !== lastStep && step >= 0) {
         p.channels.forEach((ch, i) => {
@@ -306,7 +343,7 @@ export function DrumRack() {
       if (cur >= 0) for (const now of el.querySelectorAll(`[data-step="${cur}"]`)) now.setAttribute('data-cur', 'true');
       shown = cur;
     });
-  }, [from, g]);
+  }, [g]);
 
   return (
     <section className={styles.card} ref={rack} aria-label={tab === 'drums' ? 'Drum rack' : 'Instrument rack'}>
@@ -345,17 +382,9 @@ export function DrumRack() {
       </div>
       <div className={styles.rackBars}>
         <span className={styles.headLabel}>Bar</span>
-        <div className={styles.seg} role="group" aria-label="Bar shown in the rack">
+        <div className={styles.seg} role="group" aria-label="Jump to bar">
           {[0, 1, 2, 3].map((b) => (
-            <button
-              key={b}
-              className={styles.patternButton}
-              aria-pressed={shownBar === b}
-              aria-label={`Bar ${b + 1}`}
-              disabled={repeat && b > 1}
-              title={repeat && b > 1 ? 'Bars 3 and 4 repeat bars 1 and 2. Switch "Repeat bars 1–2" off to edit them.' : `Show bar ${b + 1}`}
-              onClick={() => uiStore.setState({ rackBar: b, selection: null })}
-            >
+            <button key={b} className={styles.patternButton} aria-pressed={bar === b} aria-label={`Bar ${b + 1}`} title={`Scroll to bar ${b + 1}`} onClick={() => goToBar(b)}>
               {b + 1}
             </button>
           ))}
@@ -372,7 +401,27 @@ export function DrumRack() {
             <span className={styles.toggleDot} />
           </span>
         </button>
-        <span className={styles.rackBarsNote}>{repeat ? 'Bars 3–4 play the same as bars 1–2.' : 'Bars 3–4 are their own.'}</span>
+        <span className={styles.rackBarsNote}>{repeat ? 'Bars 3–4 are shown faded: they repeat bars 1–2.' : 'Bars 3–4 are their own.'}</span>
+        {tab === 'drums' && (
+          <label className={styles.rackSwing} title="Swing delays every second step. It is a drum feel: instruments and chops are not swung.">
+            <span>Swing</span>
+            <input
+              className={styles.range}
+              type="range"
+              min={0}
+              max={75}
+              value={swing}
+              aria-label="Drum swing"
+              aria-valuetext={`${swing} percent`}
+              // One drag of the slider is one undo step.
+              onPointerDown={() => projectStore.getState().beginGesture()}
+              onPointerUp={() => projectStore.getState().endGesture()}
+              onPointerCancel={() => projectStore.getState().endGesture()}
+              onChange={(e) => setSwing(+e.target.value)}
+            />
+            <span className={styles.swingValue}>{swing}%</span>
+          </label>
+        )}
       </div>
       <div className={`${styles.channel} ${styles.rackHead}`} aria-hidden="true">
         <span />
@@ -380,21 +429,36 @@ export function DrumRack() {
         <span className={styles.volLabel}>Vol</span>
         <span />
         <span />
-        <div className={styles.steps} style={{ gridTemplateColumns: `repeat(${cells}, minmax(0, 1fr))`, gap: cells > 16 ? 2 : 3 }}>
-          {Array.from({ length: cells }, (_, i) => {
-            const beat = (i * g) / 4;
-            const onBeat = Math.abs(beat - Math.round(beat)) < 1e-6;
-            return (
-              <span key={i} className={styles.stepNum} data-step={i}>
-                {onBeat ? Math.round(beat) + 1 : '·'}
-              </span>
-            );
-          })}
+        <div className={styles.stepsScroll} data-steps-scroll onScroll={onScroll}>
+          <div className={styles.steps} style={stepsGrid(cells)}>
+            {Array.from({ length: cells * 4 }, (_, i) => {
+              const beat = (i * g) / 4;
+              const onBeat = Math.abs(beat - Math.round(beat)) < 1e-6;
+              const barStart = i % cells === 0;
+              return (
+                <span key={i} className={styles.stepNum} data-step={i} data-bar={(i > 0 && barStart) || undefined} data-barstart={barStart || undefined}>
+                  {barStart ? `Bar ${i / cells + 1}` : onBeat ? (Math.round(beat) % 4) + 1 : '·'}
+                </span>
+              );
+            })}
+          </div>
         </div>
       </div>
       {rows.map((i) => (
-        <ChannelRow key={i} index={i} from={from} g={g} cells={cells} />
+        <ChannelRow key={i} index={i} g={g} cells={cells} repeat={repeat} onScroll={onScroll} />
       ))}
+      {rows.length > 0 && (
+        <div className={`${styles.channel} ${styles.rackScrollRow}`}>
+          <span />
+          <span />
+          <span />
+          <span />
+          <span />
+          <div className={styles.stepsBar} data-steps-scroll onScroll={onScroll} aria-label="Scroll through the four bars" role="group">
+            <div style={{ width: stepsGrid(cells).width, height: 1 }} />
+          </div>
+        </div>
+      )}
       {tab === 'instruments' && instruments === 0 && (
         <div className={styles.rackEmpty}>No instruments yet. Add one, then draw notes and chords in its piano roll.</div>
       )}

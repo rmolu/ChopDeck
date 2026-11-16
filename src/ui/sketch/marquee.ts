@@ -1,4 +1,4 @@
-// Right-button drag on empty space: draw a box, then report what it covers. Shared by the piano roll
+// Drag on empty space: draw a box, then report what it covers. Shared by the piano roll
 // and the performance grid.
 let lastEnd = 0;
 /** True just after a box was drawn, so the right-click that ends the drag does not also delete a note. */
@@ -12,7 +12,8 @@ export interface Box {
   y1: number;
 }
 
-export function startMarquee(e: React.PointerEvent, container: HTMLElement, className: string, onBox: (box: Box) => void): void {
+/** `onClick` runs instead when the pointer is let go without having moved (a plain click). */
+export function startMarquee(e: React.PointerEvent, container: HTMLElement, className: string, onBox: (box: Box) => void, onClick?: () => void): void {
   const rect = container.getBoundingClientRect();
   const sx = e.clientX;
   const sy = e.clientY;
@@ -44,7 +45,7 @@ export function startMarquee(e: React.PointerEvent, container: HTMLElement, clas
     if (box) {
       lastEnd = performance.now();
       onBox(box);
-    }
+    } else onClick?.();
   };
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', end);

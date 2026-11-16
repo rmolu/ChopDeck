@@ -4,7 +4,8 @@ import { drumPress } from '../../bridge/sketch';
 import { PAD_HUES, PAD_LABELS, padColor, padInk } from '../../model/pads';
 import { useProject } from '../../store/projectStore';
 import { useUi } from '../../store/uiStore';
-import { DRUM_KEY_LABELS, flashChannel } from './DrumRack';
+import { drumKeyLabel } from '../../model/patterns';
+import { flashChannel } from './DrumRack';
 import styles from './Sketch.module.css';
 
 function PadTile({ index }: { index: number }) {
@@ -59,6 +60,7 @@ function PadTile({ index }: { index: number }) {
 
 function DrumKey({ index }: { index: number }) {
   const name = useProject((s) => s.project.channels[index]?.name);
+  const keyLabel = useProject((s) => drumKeyLabel(s.project.channels[index]?.id ?? ''));
   const hits = useUi((s) => s.drumHits[index]);
   const el = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -69,7 +71,7 @@ function DrumKey({ index }: { index: number }) {
       ref={el}
       className={styles.drumKey}
       data-flash-channel={index}
-      aria-label={`Play ${name} (${DRUM_KEY_LABELS[index]})`}
+      aria-label={`Play ${name}${keyLabel ? ` (${keyLabel})` : ''}`}
       onPointerDown={(e) => {
         if (e.button === 0) drumPress(index);
       }}
@@ -77,7 +79,7 @@ function DrumKey({ index }: { index: number }) {
         if (e.key === 'Enter' && !e.repeat) drumPress(index);
       }}
     >
-      <span className={styles.keyChip}>{DRUM_KEY_LABELS[index]}</span>
+      <span className={styles.keyChip}>{keyLabel}</span>
       <span>{name}</span>
     </button>
   );

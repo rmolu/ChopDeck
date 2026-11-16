@@ -36,8 +36,8 @@ export function toggleRackStep(channel: number, start: number, grid = 1): void {
 /** Patterns are 4 bars. On: bars 1–2 play twice. Off: bars 3–4 can be edited on their own. */
 export function setRepeat(on: boolean): void {
   update((p) => setRepeatHalf(p, on));
-  uiStore.setState((s) => ({ rackBar: on ? Math.min(s.rackBar, 1) : 2, selection: null }));
-  uiStore.getState().showToast(on ? 'Bars 1–2 repeat. Bars 3–4 are kept but not played.' : 'Bars 3–4 are open for editing. They start as a copy of bars 1–2.');
+  uiStore.setState({ selection: null });
+  uiStore.getState().showToast(on ? 'Bars 1–2 repeat. What you made in bars 3–4 is kept, but not played.' : 'Bars 3–4 are open for editing. They start as a copy of bars 1–2.');
 }
 
 /** Right-click on a channel's light. */

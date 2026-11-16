@@ -189,3 +189,26 @@ describe('find samples and song pitch', () => {
     expect(stretchSpeed({ ...pad, sync: false, trackPitch: -12 }, 150)).toBeCloseTo(2);
   });
 });
+
+describe('drum keys and swing', () => {
+  it('each drum keeps its own key when another drum is deleted', async () => {
+    const { channelForDrumKey, drumKeyLabel } = await import('./patterns');
+    const { routeKeyDown } = await import('../bridge/keyboard');
+    const p = removeChannel(defaultProject(), 1); // delete Snare (X)
+    expect(p.channels.map((c) => drumKeyLabel(c.id))).toEqual(['Z', 'C', 'V', 'B']);
+    expect(channelForDrumKey(p, 2)).toBe(1); // C still plays the Hi-hat, now second in the list
+    expect(channelForDrumKey(p, 1)).toBe(-1); // X plays nothing
+    const key = (code: string) => routeKeyDown({ code, shift: false, meta: false, ctrl: false, alt: false, repeat: false, target: 'other' }, { workspace: 'sketch', channelCount: 4, drumSlots: [true, false, true, true, true, false, false], pianoRollOpen: false, selection: null });
+    expect(key('KeyX').action).toBeNull();
+    expect(key('KeyB').action).toEqual({ type: 'drumHit', channel: 4 });
+  });
+  it('swing moves drum notes only; instrument notes stay where they are drawn', async () => {
+    const { addInstrument } = await import('./patterns');
+    let p = addInstrument({ ...defaultProject(), swing: 50 }, { id: 'piano', name: 'Piano' });
+    p = editNotes(p, 5, () => [{ id: 'i', step: 1, len: 1, pitch: 60, vel: 100 }]);
+    p = editNotes(p, 0, () => [{ id: 'k', step: 1, len: 1, pitch: 60, vel: 100 }]);
+    const ev = eventsForWindow(toSnapshot(p), 1, { includePerformance: false, includeClick: false });
+    expect(ev.find((e) => e.kind === 'drum' && e.channel === 0)!.tStep).toBe(1.25);
+    expect(ev.find((e) => e.kind === 'drum' && e.channel === 5)!.tStep).toBe(1);
+  });
+});

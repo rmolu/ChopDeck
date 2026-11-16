@@ -1,8 +1,8 @@
-import { pickGroove, pickKit, setQuantize, setSwing } from '../../bridge/sketch';
+import { pickGroove, pickKit, setQuantize } from '../../bridge/sketch';
 import { GRID_LABELS } from '../../bridge/snapshot';
 import { GROOVES, KITS, parseRow } from '../../model/grooves';
 import type { Project } from '../../model/schema';
-import { projectStore, useProject } from '../../store/projectStore';
+import { useProject } from '../../store/projectStore';
 import { useUi } from '../../store/uiStore';
 import styles from './Sketch.module.css';
 
@@ -10,7 +10,6 @@ const FRACTIONS = ['2', '3', '4', '6'] as const;
 export function FeelSidebar() {
   const groove = useProject((s) => s.project.groove);
   const kit = useProject((s) => s.project.kit);
-  const swing = useProject((s) => s.project.swing);
   const quantize = useProject((s) => s.project.quantize);
   // The grid cannot change while a take is counting in or recording.
   const locked = useUi((s) => s.recPhase !== 'off');
@@ -60,30 +59,10 @@ export function FeelSidebar() {
       </section>
 
       <section aria-label="Feel" className={`${styles.sideSection} ${styles.feel}`}>
-        <span className={styles.sideTitle}>Feel</span>
-        <label className={styles.field}>
-          <span className={styles.fieldTop}>
-            <span>Swing</span>
-            <span className={styles.swingValue}>{swing}%</span>
-          </span>
-          <input
-            className={styles.range}
-            type="range"
-            min={0}
-            max={75}
-            value={swing}
-            aria-label="Swing"
-            aria-valuetext={`${swing} percent`}
-            // One drag of the slider is one undo step.
-            onPointerDown={() => projectStore.getState().beginGesture()}
-            onPointerUp={() => projectStore.getState().endGesture()}
-            onPointerCancel={() => projectStore.getState().endGesture()}
-            onChange={(e) => setSwing(+e.target.value)}
-          />
-        </label>
+        <span className={styles.sideTitle}>Grid</span>
         <div className={styles.field}>
           <span className={styles.fieldTop}>
-            <span>Grid</span>
+            <span>Snap to</span>
             <button className={styles.gridOff} aria-pressed={quantize === 'Off'} disabled={locked} title="Record exactly as played. Drawing still snaps to 1/4 beat." onClick={() => setQuantize(quantize === 'Off' ? 'b/4' : 'Off')}>
               Free recording
             </button>

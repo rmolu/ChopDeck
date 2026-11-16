@@ -51,7 +51,8 @@ export function eventsForWindow(
       out.push({
         kind: 'drum',
         id: `d${ci}:${n.id}@${windowStep}`,
-        tStep: barBase + n.step + swingOffset(n.step, s.swing),
+        // Swing is a drum feel: instrument notes stay exactly where they are drawn.
+        tStep: barBase + n.step + (ch.instrument ? 0 : swingOffset(n.step, s.swing)),
         channel: ci,
         noteId: n.id,
         pitch: n.pitch,

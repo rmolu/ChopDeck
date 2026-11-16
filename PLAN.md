@@ -698,3 +698,4 @@ These change earlier sections; where they differ, this section wins.
 - **Song pitch** (per song, −12…+12 semitones) shifts every chop from that song without changing speed, using the stretcher. The full-song preview is not pitched.
 - **Find samples** fills all eight pads at random places spread through the song (one per eighth), pulled onto nearby hits.
 - **Project BPM** can be typed.
+- **Follow-up (same day):** drum keys belong to the drum (Z kick, X snare, C hat, V perc, B 808, N clap, M open hat) and do not move when a channel is deleted. Selection boxes are drawn with the left button (a plain click still draws a note). The rack shows all four bars side by side and scrolls; with Repeat on, bars 3–4 are faded, non-editable copies of bars 1–2. Swing sits in the drum rack and moves drum notes only. The piano roll has a bar/beat ruler and its own Bars 1–2 / 3–4 buttons.

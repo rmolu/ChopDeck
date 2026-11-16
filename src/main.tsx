@@ -1,3 +1,4 @@
+import { DRUM_KEY_IDS } from './model/patterns';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -37,6 +38,7 @@ if (params.has('diag') || params.has('proof')) {
       return {
         workspace: ui.workspace,
         channelCount: projectStore.getState().project.channels.filter((c) => c.instrument === null).length,
+        drumSlots: DRUM_KEY_IDS.map((id) => projectStore.getState().project.channels.some((c) => c.id === id)),
         pianoRollOpen: ui.pianoRoll !== null,
         hasClipboard: ui.clipboard !== null,
         selection: ui.selection?.kind ?? null,

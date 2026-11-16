@@ -195,6 +195,13 @@ export const setChannel = (p: Project, channelIndex: number, patch: Partial<Pick
 export const CORE_IDS = ['ch-kick', 'ch-snare', 'ch-hat', 'ch-perc', 'ch-808'];
 const CORE_NAMES = ['Kick', 'Snare', 'Hi-hat', 'Perc', '808'];
 
+/** Each drum has its own key for good (Z X C V B N M), whatever else is deleted or added. */
+export const DRUM_KEY_IDS = [...CORE_IDS, ...EXTRA_CHANNELS.map((x) => x.id)];
+export const DRUM_KEY_LABELS = ['Z', 'X', 'C', 'V', 'B', 'N', 'M'];
+export const drumKeyLabel = (channelId: string): string => DRUM_KEY_LABELS[DRUM_KEY_IDS.indexOf(channelId)] ?? '';
+/** Which channel (index) a drum key plays, or -1 if that drum was deleted. */
+export const channelForDrumKey = (p: Pick<Project, 'channels'>, slot: number): number => p.channels.findIndex((c) => c.id === DRUM_KEY_IDS[slot]);
+
 /** A groove rewrites the notes of the five core channels in all four patterns. Sounds are untouched. */
 export function applyGroove(p: Project, grooveId: string): Project {
   const groove = GROOVES.find((g) => g.id === grooveId);

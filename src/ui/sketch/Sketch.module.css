@@ -1337,3 +1337,73 @@
   border-radius: 0 var(--r-chip) var(--r-chip) 0;
   background: oklch(0.15 0.01 265 / 0.3);
 }
+
+/* ---- four-bar rack: rows scroll sideways together ---- */
+.stepsScroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  min-width: 0;
+}
+.stepsScroll::-webkit-scrollbar {
+  display: none;
+}
+.stepsBar {
+  overflow-x: auto;
+  overflow-y: hidden;
+  min-width: 0;
+  height: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.4 0.008 265) transparent;
+}
+.rackScrollRow {
+  height: 14px;
+}
+.step[data-bar],
+.stepNum[data-bar] {
+  margin-left: 5px;
+}
+.step[data-ghost] {
+  opacity: 0.32;
+  cursor: not-allowed;
+  outline: 1px dashed oklch(0.5 0.008 265);
+  outline-offset: -1px;
+}
+.stepNum[data-barstart] {
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: visible;
+  text-align: left;
+  justify-self: start;
+}
+.rackSwing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+}
+.rackSwing .range {
+  width: 110px;
+}
+.rollRuler {
+  position: relative;
+  height: 14px;
+}
+.rollRulerMark {
+  position: absolute;
+  top: 0;
+  padding-left: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--dim);
+  border-left: 1px solid oklch(0.3 0.008 265);
+  line-height: 14px;
+  white-space: nowrap;
+}
+.rollRulerMark[data-bar] {
+  color: var(--accent);
+  border-left: 2px solid oklch(0.82 0.14 78 / 0.7);
+  font-weight: 600;
+}

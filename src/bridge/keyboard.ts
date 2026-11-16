@@ -17,6 +17,8 @@ export interface KeyInfo {
 export interface RouterContext {
   workspace: Workspace;
   channelCount: number;
+  /** Which drum keys (Z X C V B N M) have a drum right now. Without it, the first `channelCount` keys do. */
+  drumSlots?: boolean[];
   pianoRollOpen: boolean;
   selection: 'roll' | 'perf' | null;
   hasClipboard?: boolean;
@@ -32,6 +34,7 @@ export type Action =
   | { type: 'record' }
   | { type: 'padDown'; pad: number; source: string }
   | { type: 'padUp'; source: string }
+  /** `channel` is the drum key's slot (0 = Z … 6 = M), not a place in the channel list. */
   | { type: 'drumHit'; channel: number }
   | { type: 'toggleChopMode' }
   | { type: 'deleteSelected'; target: 'roll' | 'perf' }
@@ -93,7 +96,7 @@ export function routeKeyDown(k: KeyInfo, ctx: RouterContext): Routed {
   if (ctx.workspace === 'chop' && k.code === 'KeyM') return act({ type: 'toggleChopMode' });
   if (ctx.workspace === 'sketch') {
     const channel = DRUM_CODES.indexOf(k.code);
-    if (channel >= 0) return channel < ctx.channelCount ? act({ type: 'drumHit', channel }) : PASS;
+    if (channel >= 0) return (ctx.drumSlots ? ctx.drumSlots[channel] : channel < ctx.channelCount) ? act({ type: 'drumHit', channel }) : PASS;
   }
 
   // 7. Selection keys: a piano-roll note first, else a performance note.

@@ -90,7 +90,7 @@ function Footer({ note, grid, count }: { note: PerfNote | undefined; grid: numbe
     return (
       <div className={styles.perfFoot}>
         <span className={styles.perfHint}>
-          Click to draw, drag to move, drag a note's right edge to resize, right-click to delete. Drag with the right button to select several. Press R to record.
+          Click to draw, drag to move, drag a note's right edge to resize, right-click to delete. Hold and drag on empty space to select several. Press R to record.
         </span>
       </div>
     );
@@ -221,25 +221,31 @@ export function PerformancePanel() {
   };
 
   const onGridDown = (e: React.PointerEvent<HTMLDivElement>): void => {
-    if (e.button === 2) {
-      // Right-button drag: a box that selects every note it touches.
-      startMarquee(e, e.currentTarget, styles.marquee, (box) => {
+    if (e.button !== 0) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX;
+    const y = e.clientY;
+    // Hold and drag: a box that selects every note it touches. A plain click draws a note.
+    startMarquee(
+      e,
+      e.currentTarget,
+      styles.marquee,
+      (box) => {
         const a = box.x0 * total;
         const b = box.x1 * total;
         const top = Math.floor(box.y0 * 8);
         const bottom = Math.min(7, Math.floor(box.y1 * 8 - 1e-6));
         selectPerfNotes(current().filter((n) => n.start < b && n.start + n.len > a && n.lane >= top && n.lane <= bottom && n.start < total).map((n) => n.id));
-      });
-      return;
-    }
-    if (e.button !== 0 || locked) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const lane = clamp(Math.floor(((e.clientY - rect.top) / rect.height) * 8), 0, 7);
-    const drawn = drawPerfNote(current(), lane, ((e.clientX - rect.left) / rect.width) * total, grid, total);
-    if (!drawn) return uiStore.getState().showToast('The performance is full (2000 notes)', 'dim');
-    selectPerfNote(drawn.id);
-    startMove(e, drawn.id, drawn.notes);
-    setPerfNotes(drawn.notes);
+      },
+      () => {
+        if (locked) return;
+        const lane = clamp(Math.floor(((y - rect.top) / rect.height) * 8), 0, 7);
+        const drawn = drawPerfNote(current(), lane, ((x - rect.left) / rect.width) * total, grid, total);
+        if (!drawn) return uiStore.getState().showToast('The performance is full (2000 notes)', 'dim');
+        setPerfNotes(drawn.notes);
+        selectPerfNote(drawn.id);
+      },
+    );
   };
 
   const onNoteDown = (e: React.PointerEvent, note: PerfNote): void => {
