@@ -1,8 +1,8 @@
 import { memo, useEffect, useRef } from 'react';
-import { addRackChannel, drumPress, setChannelVolume, setRackVelocity, setVariation, swapChannelSound, toggleMute, togglePianoRoll, toggleRackStep } from '../../bridge/sketch';
+import { addInstrumentChannel, addRackChannel, drumPress, nextInstrument, setChannelVolume, setRackVelocity, setVariation, swapChannelSound, toggleMute, togglePianoRoll, toggleRackStep } from '../../bridge/sketch';
 import { onFrame } from '../../bridge/visualClock';
 import { GROOVES, KITS, MAX_CHANNELS } from '../../model/grooves';
-import { noteName, rackView } from '../../model/patterns';
+import { isPoly, MAX_INSTRUMENTS, noteName, rackView } from '../../model/patterns';
 import { PATTERN_IDS } from '../../model/schema';
 import { projectStore, useProject } from '../../store/projectStore';
 import { uiStore, useUi } from '../../store/uiStore';
@@ -73,6 +73,8 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
 
   if (!ch || !notes) return null;
   const view = rackView(notes);
+  const inst = isPoly(ch);
+  const keyLabel = inst ? '' : DRUM_KEY_LABELS[index];
   return (
     <div className={styles.channelBlock}>
     <div className={styles.channel} ref={row}>
@@ -87,15 +89,15 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
       <button
         className={styles.name}
         data-flash-channel={index}
-        aria-label={`Play ${ch.name} (${DRUM_KEY_LABELS[index]})`}
+        aria-label={inst ? `Play ${ch.name}` : `Play ${ch.name} (${keyLabel})`}
         onPointerDown={(e) => {
-          if (e.button === 0) drumPress(index);
+          if (e.button === 0) drumPress(index, undefined, inst ? 4 : undefined);
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.repeat) drumPress(index);
+          if (e.key === 'Enter' && !e.repeat) drumPress(index, undefined, inst ? 4 : undefined);
         }}
       >
-        <span className={styles.keyChip}>{DRUM_KEY_LABELS[index]}</span>
+        <span className={styles.keyChip} data-inst={inst}>{inst ? index - (projectStore.getState().project.channels.findIndex(isPoly)) + 1 : keyLabel}</span>
         <span className={styles.nameText}>
           <span className={styles.channelName}>{ch.name}</span>
           <span className={styles.sampleName} data-custom={ch.custom} data-missing={missing}>
@@ -104,9 +106,15 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
         </span>
       </button>
       <Volume index={index} vol={ch.vol} name={ch.name} />
-      <button className={styles.swap} aria-label={`Swap ${ch.name} for your own sample`} title="Replace with your own sample" onClick={() => void swapChannelSound(index)}>
-        Swap
-      </button>
+      {inst ? (
+        <button className={styles.swap} aria-label={`${ch.name}: next instrument sound`} title="Switch to the next instrument sound" onClick={() => nextInstrument(index)}>
+          Sound
+        </button>
+      ) : (
+        <button className={styles.swap} aria-label={`Swap ${ch.name} for your own sample`} title="Replace with your own sample" onClick={() => void swapChannelSound(index)}>
+          Swap
+        </button>
+      )}
       <button
         className={styles.rollButton}
         aria-label={`${ch.name} piano roll`}
@@ -185,9 +193,15 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.repeat) toggleRackStep(index, i);
               }}
+              // Right-click: remove the note on this step (never adds one).
+              onContextMenu={(e) => {
+                e.preventDefault();
+                if (on) toggleRackStep(index, i);
+              }}
             >
               {s.covered && <span className={styles.tail} />}
               {label && <span className={styles.stepLabel}>{label}</span>}
+              {s.extra && <span className={styles.stepExtra} title="More than one note here (a chord or a triplet). Open the piano roll to see them." />}
             </button>
           );
         })}
@@ -200,6 +214,10 @@ const ChannelRow = memo(function ChannelRow({ index }: { index: number }) {
 
 export function DrumRack() {
   const count = useProject((s) => s.project.channels.length);
+  const drums = useProject((s) => s.project.channels.filter((c) => !isPoly(c)).length);
+  const tab = useUi((s) => s.rackTab);
+  const instruments = count - drums;
+  const rows = tab === 'drums' ? Array.from({ length: drums }, (_, i) => i) : Array.from({ length: instruments }, (_, i) => drums + i);
   const variation = useProject((s) => s.project.variation);
   const groove = useProject((s) => GROOVES.find((g) => g.id === s.project.groove)?.name ?? 'Custom');
   const kit = useProject((s) => KITS.find((k) => k.id === s.project.kit)?.name ?? 'Custom');
@@ -220,7 +238,7 @@ export function DrumRack() {
         for (const now of el.querySelectorAll(`[data-step="${cur}"]`)) now.setAttribute('data-cur', 'true');
         const p = projectStore.getState().project;
         p.channels.forEach((ch, i) => {
-          if (!ch.mute && ch.patterns[p.variation].some((n) => n.step === cur)) flashChannel(document, i);
+          if (!ch.mute && ch.patterns[p.variation].some((n) => Math.floor(n.step) === cur)) flashChannel(document, i);
         });
       }
       shown = cur;
@@ -228,12 +246,21 @@ export function DrumRack() {
   }, []);
 
   return (
-    <section className={styles.card} ref={rack} aria-label="Drum rack">
+    <section className={styles.card} ref={rack} aria-label={tab === 'drums' ? 'Drum rack' : 'Instrument rack'}>
       <div className={styles.cardHead}>
-        <span className={styles.cardTitle}>Drum rack</span>
-        <span className={styles.cardSub}>
-          {groove} groove · {kit} kit
-        </span>
+        <div className={styles.seg} role="group" aria-label="Rack">
+          {(['drums', 'instruments'] as const).map((t) => (
+            <button
+              key={t}
+              className={styles.segButton}
+              aria-pressed={tab === t}
+              onClick={() => uiStore.setState((s) => ({ rackTab: t, pianoRoll: s.rackTab === t ? s.pianoRoll : null, selection: null }))}
+            >
+              {t === 'drums' ? 'Drum rack' : `Instrument rack${instruments ? ` · ${instruments}` : ''}`}
+            </button>
+          ))}
+        </div>
+        <span className={styles.cardSub}>{tab === 'drums' ? `${groove} groove · ${kit} kit` : 'Built-in piano and synths. They follow patterns A to D like the drums.'}</span>
         <div className={styles.headRight}>
           <span className={styles.headLabel}>Pattern</span>
           <div className={styles.seg} role="group" aria-label="Pattern">
@@ -266,17 +293,28 @@ export function DrumRack() {
           ))}
         </div>
       </div>
-      {Array.from({ length: count }, (_, i) => (
+      {rows.map((i) => (
         <ChannelRow key={i} index={i} />
       ))}
+      {tab === 'instruments' && instruments === 0 && (
+        <div className={styles.rackEmpty}>No instruments yet. Add one, then draw notes and chords in its piano roll.</div>
+      )}
       <div className={styles.rackFoot}>
-        <button className={styles.addChannel} disabled={count >= MAX_CHANNELS} title={count >= MAX_CHANNELS ? 'The rack is full (7 channels)' : 'Add Clap, then Open hat'} onClick={addRackChannel}>
-          + Add channel
-        </button>
+        {tab === 'drums' ? (
+          <button className={styles.addChannel} disabled={drums >= MAX_CHANNELS} title={drums >= MAX_CHANNELS ? 'The rack is full (7 channels)' : 'Add Clap, then Open hat'} onClick={addRackChannel}>
+            + Add channel
+          </button>
+        ) : (
+          <button className={styles.addChannel} disabled={instruments >= MAX_INSTRUMENTS} title={instruments >= MAX_INSTRUMENTS ? 'The rack is full (4 instruments)' : 'Add a piano; change its sound afterwards'} onClick={addInstrumentChannel}>
+            + Add instrument
+          </button>
+        )}
         <span>
-          {rackView === 'velocity'
+          {tab === 'instruments'
+            ? 'Sound switches the instrument. The keyboard icon opens the piano roll, where you can stack notes into chords.'
+            : rackView === 'velocity'
             ? 'Click or drag a step up and down to set how hard it hits.'
-            : "Click steps to toggle. Swap loads your own one-shot. The keyboard icon opens a channel's piano roll for pitch."}
+            : "Click steps to toggle, right-click to remove. Swap loads your own one-shot. The keyboard icon opens a channel's piano roll for pitch."}
         </span>
       </div>
     </section>

@@ -18,8 +18,11 @@ import type { EngineSnapshot, PerfNote, SnapshotPad, Voice } from './types';
 import { padSource, padVoiceParams, type VoiceEnv } from './voices/dispatch';
 import { startDrumVoice, type DrumVoice } from './voices/drumVoice';
 import { startPadVoice, type PadVoice } from './voices/padVoice';
+import { startSynthVoice } from './voices/synthVoice';
+import { getInstrument } from './instruments/presets';
 
 export type { EngineSnapshot, Note, PerfNote, SnapshotPad, SnapshotChannel } from './types';
+export { INSTRUMENTS, getInstrument } from './instruments/presets';
 
 const LIVE_VELOCITY = 100;
 
@@ -52,7 +55,10 @@ const buffers = new BufferRegistry();
 let nextTriggerId = 1;
 const held = new Map<number, { voice: Voice; releaseSec: number; sustained: boolean }>();
 const livePadVoices = new Map<PadVoice, number>(); // voice -> pad index
+/** Loop pads that are switched on: pad index -> the press that started it. A loop pad keeps repeating until it is interrupted. */
+const latched = new Map<number, { id: number; voice: Voice; releaseSec: number }>();
 const liveDrumVoices = new Map<number, DrumVoice>(); // channel -> voice
+const liveSynthVoices = new Set<Voice>(); // instrument notes played by hand
 /** The most recent live chop, so the screen can show where in the song it is playing. */
 let padPlay: { voice: Voice; pad: number; startedAt: number; start: number; end: number; reverse: boolean; rate: number; loops: boolean } | null = null;
 
@@ -274,16 +280,28 @@ export function padDown(i: number): number {
   const source = pad?.ready ? padSource(voiceEnv, pad) : null;
   if (!pad || !source) return id;
   const now = ctx.currentTime;
+  // A loop pad that is already looping: pressing it again stops it.
+  const running = latched.get(i);
+  if (pad.mode === 'loop' && running && !running.voice.ended) {
+    endLatch(i);
+    running.voice.release(now, running.releaseSec);
+    return id;
+  }
   // Overlap off: a new pad cuts every other pad. The same pad always restarts.
   for (const [voice, index] of livePadVoices) {
-    if (!snapshot.padOverlap || index === i) voice.release(now, CUT_FADE);
+    if (!snapshot.padOverlap || index === i) {
+      endLatch(index);
+      voice.release(now, CUT_FADE);
+    }
   }
   if (!snapshot.padOverlap) sink.releaseKind('pad', CUT_FADE);
   const params = padVoiceParams(pad, snapshot.bpm, LIVE_VELOCITY, ctx.sampleRate);
   const voice = startPadVoice(ctx, master.input, source.buffer, { ...params, offset: source.offset, time: now, endTime: null, cutTime: null });
   livePadVoices.set(voice, i);
   padPlay = { voice, pad: i, startedAt: now, start: pad.start, end: pad.end, reverse: pad.reverse, rate: params.rate, loops: pad.mode === 'loop' };
-  held.set(id, { voice, releaseSec: params.releaseSec, sustained: pad.mode !== 'oneshot' });
+  // Gate pads stop when the key is let go. Loop pads carry on until interrupted.
+  if (pad.mode === 'loop') latched.set(i, { id, voice, releaseSec: params.releaseSec });
+  else held.set(id, { voice, releaseSec: params.releaseSec, sustained: pad.mode === 'gate' });
   if (take) {
     const start = take.noteOn(id, i, pressTime());
     if (start !== null) emit('recNoteOn', { triggerId: id, lane: i, start });
@@ -291,12 +309,27 @@ export function padDown(i: number): number {
   voice.onended = () => {
     livePadVoices.delete(voice);
     held.delete(id);
+    if (latched.get(i)?.voice === voice) latched.delete(i);
   };
   return id;
 }
 
+/** A looping pad is being interrupted now: forget it, and end its note in the take being recorded. */
+function endLatch(pad: number): void {
+  const l = latched.get(pad);
+  if (!l) return;
+  latched.delete(pad);
+  if (take && ctx) {
+    const len = take.noteOff(l.id, pressTime());
+    if (len !== null) emit('recNoteOff', { triggerId: l.id, len });
+  }
+}
+const isLatchedTrigger = (triggerId: number): boolean => [...latched.values()].some((l) => l.id === triggerId);
+
 export function padUp(triggerId: number): void {
   if (!ctx) return;
+  // Letting go of a loop pad changes nothing: it loops until it is interrupted.
+  if (isLatchedTrigger(triggerId)) return;
   // The recorded note ends at key-up even if a short one-shot chop has already finished sounding.
   if (take) {
     const len = take.noteOff(triggerId, pressTime());
@@ -326,8 +359,9 @@ function pressTime(): number {
 function silenceLive(fadeSec: number): void {
   if (!ctx) return;
   const now = ctx.currentTime;
+  for (const pad of [...latched.keys()]) endLatch(pad);
   for (const voice of [...livePadVoices.keys()]) voice.release(now, fadeSec);
-  for (const voice of [...liveDrumVoices.values()]) voice.release(now, fadeSec);
+  for (const voice of [...liveDrumVoices.values(), ...liveSynthVoices]) voice.release(now, fadeSec);
   held.clear();
 }
 
@@ -348,6 +382,7 @@ export const isPadSounding = (): boolean => livePadVoices.size > 0;
 /** Silence every live chop (Space in the Chop workspace). */
 export function stopPads(): void {
   if (!ctx) return;
+  for (const pad of [...latched.keys()]) endLatch(pad);
   for (const voice of [...livePadVoices.keys()]) voice.release(ctx.currentTime, STOP_FADE);
   held.clear();
 }
@@ -374,6 +409,22 @@ export function songSeek(sec: number): void {
 export function drumHit(channel: number, pitch?: number, holdSteps?: number): void {
   if (!ctx) return;
   const ch = snapshot.channels[channel];
+  const preset = ch?.instrument ? getInstrument(ch.instrument) : undefined;
+  if (ch && preset) {
+    // Instruments: previews may overlap (a chord being built), so nothing is cut.
+    const t = ctx.currentTime;
+    const v = startSynthVoice(ctx, master.input, preset, {
+      time: t,
+      pitch: pitch ?? ch.root,
+      gain: volGain(ch.vol) * velGain(LIVE_VELOCITY),
+      velGain: velGain(LIVE_VELOCITY),
+      endTime: t + Math.max(1, holdSteps ?? 2) * stepDur(snapshot.bpm),
+      cutTime: null,
+    });
+    liveSynthVoices.add(v);
+    v.onended = () => liveSynthVoices.delete(v);
+    return;
+  }
   const buffer = ch && buffers.get(ch.bufferId);
   if (!ch || !buffer) return;
   const now = ctx.currentTime;
@@ -405,7 +456,19 @@ export function loopStop(): void {
   // Space during a take keeps what was played; during the count-in it cancels.
   endTake(recPhase === 'rec' ? 'early' : 'cancelled');
   clock.stop();
+  stopLoopingPads();
   emit('transport', { transport: 'idle' });
+}
+
+/** True while a loop pad is switched on. */
+export const isPadLooping = (): boolean => latched.size > 0;
+
+function stopLoopingPads(): void {
+  if (!ctx) return;
+  for (const [pad, l] of [...latched]) {
+    endLatch(pad);
+    l.voice.release(ctx.currentTime, STOP_FADE);
+  }
 }
 
 // ---------- recording (PLAN.md §6.7) ----------

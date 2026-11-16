@@ -36,7 +36,7 @@ export const gmNote = (ch: Channel, index: number): number => GM_NOTES[ch.id] ??
  * A channel is "pitched" if it is in Hold mode or has any note off its root in any pattern.
  * Pitched channels get their own MIDI files; all others go into the drum files. Never both.
  */
-export const isPitched = (ch: Channel): boolean => ch.play === 'hold' || PATTERN_IDS.some((id) => ch.patterns[id].some((n) => n.pitch !== ch.root));
+export const isPitched = (ch: Channel): boolean => !!ch.instrument || ch.play === 'hold' || PATTERN_IDS.some((id) => ch.patterns[id].some((n) => n.pitch !== ch.root));
 
 // ---------- the file writer ----------
 function varLen(value: number): number[] {
@@ -178,8 +178,8 @@ function patternNotes(project: Project, pattern: PatternId, opts: MidiOptions): 
   for (let w = 0; w < STEPS_PER_BAR; w++) {
     for (const e of eventsForWindow(s, w, { includePerformance: false, includeClick: false })) {
       if (e.kind !== 'drum') continue;
-      const drawn = s.channels[e.channel].notes.find((n) => n.step === w)!;
-      const end = Math.min(w + drawn.len, e.cutStep ?? STEPS_PER_BAR, STEPS_PER_BAR);
+      const drawn = s.channels[e.channel].notes.find((n) => n.id === e.noteId)!;
+      const end = Math.min(drawn.step + drawn.len, e.cutStep ?? STEPS_PER_BAR, STEPS_PER_BAR);
       out.push({ channel: e.channel, tick: Math.round(e.tStep * TICKS_PER_STEP), endTick: Math.round(end * TICKS_PER_STEP), pitch: e.pitch, vel: e.vel });
     }
   }

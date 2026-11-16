@@ -124,6 +124,7 @@ export function buildPlan(p: Project, o: ExportOptions, info: PlanInfo): ExportP
   });
 
   p.channels.forEach((ch, ci) => {
+    if (ch.instrument) return; // built-in instruments have no sample file: they travel as MIDI and in the preview
     const sound = info.sound(ci);
     if (!sound) return void skipped.push(`${ch.name} (${ch.sampleName}): its sound is missing or still loading.`);
     add({ key: `drum${ci}`, group: 'drums', path: `audio/drums/${drumFileName(ci, ch)}`, bytes: wavBytes(sound.seconds, sound.channels, o.bitDepth), meta: null, color: 'oklch(0.75 0.01 265)', source: { kind: 'drum', channel: ci } });

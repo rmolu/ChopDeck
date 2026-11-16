@@ -9,7 +9,7 @@ const FREE_MIN_LEN = 0.25;
 
 /**
  * Where a note starts. `raw` is the unquantized position of the key press; `q` is the grid in steps
- * (2, 1 or 0.5) or null for quantize Off. Returns null if the press is outside the take.
+ * (2, 1 or 0.5; 4/3 or 2/3 for triplets) or null for quantize Off. Returns null if the press is outside the take.
  */
 export function takeStart(raw: number, total: number, q: number | null): number | null {
   const early = q ? q / 2 : FREE_EARLY_STEPS;
@@ -18,7 +18,7 @@ export function takeStart(raw: number, total: number, q: number | null): number 
   if (raw < 0) return 0;
   const start = q ? Math.round(raw / q) * q : Math.round(raw * 1000) / 1000;
   // Rounding up to the very end of the loop means the note was aimed at the downbeat.
-  return start >= total ? 0 : start;
+  return start >= total - 1e-6 ? 0 : start;
 }
 
 /** How long a note is, given where the key was pressed (unquantized) and released. A note never crosses the end of the take. */

@@ -4,7 +4,8 @@ import { projectStore, useProject } from '../../store/projectStore';
 import { useUi } from '../../store/uiStore';
 import styles from './Sketch.module.css';
 
-const QUANTIZE = ['Off', '1/8', '1/16', '1/32'] as const;
+const QUANTIZE = ['Off', '1/8', '1/16', '1/32', '1/3', '1/6'] as const;
+const QUANTIZE_HELP: Partial<Record<(typeof QUANTIZE)[number], string>> = { '1/3': 'Triplets: 3 notes per beat', '1/6': 'Fast triplets: 6 notes per beat' };
 
 export function FeelSidebar() {
   const groove = useProject((s) => s.project.groove);
@@ -82,9 +83,9 @@ export function FeelSidebar() {
         </label>
         <div className={styles.field}>
           <span className={styles.fieldTop}>Quantize grid</span>
-          <div className={styles.segFour} role="group" aria-label="Quantize grid">
+          <div className={styles.segFour} style={{ gridTemplateColumns: 'repeat(3, 1fr)' }} role="group" aria-label="Quantize grid">
             {QUANTIZE.map((q) => (
-              <button key={q} className={styles.segMono} aria-pressed={quantize === q} disabled={locked} onClick={() => setQuantize(q)}>
+              <button key={q} className={styles.segMono} aria-pressed={quantize === q} disabled={locked} title={QUANTIZE_HELP[q]} onClick={() => setQuantize(q)}>
                 {q}
               </button>
             ))}

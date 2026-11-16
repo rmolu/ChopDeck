@@ -12,6 +12,7 @@ const channel = (id: string, name: string, soundId: string, sampleName: string, 
   mute: false,
   root: 60,
   play,
+  instrument: null,
   patterns: { A: [], B: [], C: [], D: [] },
 });
 
@@ -45,6 +46,7 @@ function blankProject(id: string): Project {
       channel('ch-perc', 'Perc', 'trap.perc@1', 'Perc', 'oneshot'),
       channel('ch-808', '808', 'trap.808@1', '808', 'hold'),
     ],
+    scale: { root: 0, type: 'off' },
     perfBars: 4,
     perfNotes: [],
     export: {

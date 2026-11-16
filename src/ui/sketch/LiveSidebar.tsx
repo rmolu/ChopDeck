@@ -85,7 +85,7 @@ function DrumKey({ index }: { index: number }) {
 
 export function LiveSidebar() {
   const filled = useProject((s) => s.project.pads.filter(Boolean).length);
-  const channels = useProject((s) => s.project.channels.length);
+  const channels = useProject((s) => s.project.channels.filter((c) => c.instrument === null).length);
   const overlap = useProject((s) => s.project.padOverlap);
   return (
     <aside className={`${styles.side} ${styles.sideRight}`} aria-label="Sample pads and drum keys">

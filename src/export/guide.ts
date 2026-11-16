@@ -43,7 +43,8 @@ export function projectJson(p: Project, o: ExportOptions, plan: ExportPlan, norm
           channel: ch.name,
           sound: ch.sampleName,
           file: fileFor(plan, `drum${ci}`),
-          type: isPitched(ch) ? 'pitched' : 'drum',
+          type: ch.instrument ? 'instrument' : isPitched(ch) ? 'pitched' : 'drum',
+          instrument: ch.instrument,
           midiNote: isPitched(ch) ? null : gmNote(ch, ci),
           rootNote: isPitched(ch) ? ch.root : null,
           rootNoteName: isPitched(ch) ? dawNoteName(ch.root, o.daw) : null,
@@ -139,8 +140,8 @@ export function readmeText(p: Project, o: ExportOptions, plan: ExportPlan, norma
   add(line('DRUM CHANNELS'), line('-'.repeat(60)));
   add(line(`${pad2('Channel', 10)}${pad2('MIDI', 27)}${pad2('Volume', 11)}File`));
   p.channels.forEach((ch, ci) => {
-    const where = isPitched(ch) ? `own file, root ${dawNoteName(ch.root, o.daw)} (${ch.root})` : `drums, ${dawNoteName(gmNote(ch, ci), o.daw)} (${gmNote(ch, ci)})`;
-    add(line(`${pad2(ch.name, 10)}${pad2(where, 27)}${pad2(dbText(volDb(ch.vol)) + (ch.mute ? ' muted' : ''), 11)}${fileFor(plan, `drum${ci}`) ?? '(not exported)'}`));
+    const where = ch.instrument ? 'own file, any instrument' : isPitched(ch) ? `own file, root ${dawNoteName(ch.root, o.daw)} (${ch.root})` : `drums, ${dawNoteName(gmNote(ch, ci), o.daw)} (${gmNote(ch, ci)})`;
+    add(line(`${pad2(ch.name, 10)}${pad2(where, 27)}${pad2(dbText(volDb(ch.vol)) + (ch.mute ? ' muted' : ''), 11)}${ch.instrument ? `(built-in ${ch.sampleName}: MIDI only)` : (fileFor(plan, `drum${ci}`) ?? '(not exported)')}`));
   });
   add(line());
   const pitched = p.channels.filter(isPitched);
@@ -149,6 +150,16 @@ export function readmeText(p: Project, o: ExportOptions, plan: ExportPlan, norma
     add(line(`Drum rack: put ${drumType.map((c) => c.name).join(', ')} in a drum rack on the notes above`), line('and drag in drums_pattern_A.mid (B, C, D are the other patterns).'));
   }
   for (const ch of pitched) {
+    if (ch.instrument) {
+      add(
+        line(),
+        line(`${ch.name}: played by ChopDeck's built-in "${ch.sampleName}". There is no WAV for it.`),
+        line('Drag its MIDI file onto any instrument or VST plugin in your DAW (a piano,'),
+        line('a synth) and it plays the same notes and chords. The preview lets you hear'),
+        line('how it sounded in ChopDeck.'),
+      );
+      continue;
+    }
     const patterns = PATTERN_IDS.filter((id) => ch.patterns[id].length > 0).join(', ');
     add(
       line(),

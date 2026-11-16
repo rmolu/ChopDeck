@@ -40,14 +40,16 @@ export function eventsForWindow(
   s.channels.forEach((ch, ci) => {
     if (ch.mute) return;
     for (const n of ch.notes) {
-      if (n.step !== drumPos) continue;
-      const cutStep = barBase + nextDrumStart(ch.notes, n, s.swing);
-      const endStep = ch.play === 'hold' ? Math.min(barBase + n.step + n.len, cutStep) : null;
+      if (Math.floor(n.step) !== drumPos) continue;
+      // Instruments play chords: every note lasts its drawn length and nothing cuts it.
+      const cutStep = ch.instrument ? null : barBase + nextDrumStart(ch.notes, n, s.swing);
+      const endStep = ch.instrument ? barBase + n.step + n.len : ch.play === 'hold' ? Math.min(barBase + n.step + n.len, cutStep!) : null;
       out.push({
         kind: 'drum',
         id: `d${ci}:${n.id}@${windowStep}`,
         tStep: barBase + n.step + swingOffset(n.step, s.swing),
         channel: ci,
+        noteId: n.id,
         pitch: n.pitch,
         vel: n.vel,
         endStep,

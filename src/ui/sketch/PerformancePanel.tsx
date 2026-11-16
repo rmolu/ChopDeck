@@ -13,7 +13,7 @@ import {
 import { QUANTIZE_STEPS } from '../../bridge/snapshot';
 import { onFrame } from '../../bridge/visualClock';
 import { PAD_LABELS, padColor } from '../../model/pads';
-import { drawPerfNote, movePerfNote, perfPosition, setPerfVelocity } from '../../model/performance';
+import { deletePerfNote, drawPerfNote, movePerfNote, perfPosition, setPerfVelocity } from '../../model/performance';
 import type { PerfNote } from '../../model/schema';
 import { projectStore, useProject } from '../../store/projectStore';
 import { uiStore, useUi } from '../../store/uiStore';
@@ -76,7 +76,7 @@ function Footer({ note, grid }: { note: PerfNote | undefined; grid: number | nul
     return (
       <div className={styles.perfFoot}>
         <span className={styles.perfHint}>
-          Click the grid to draw a note, drag notes to move them, drag velocity bars to shape dynamics. Press R to record over the loop.
+          Click the grid to draw a note, drag notes to move them, right-click a note to delete it. Press R to record over the loop.
         </span>
       </div>
     );
@@ -200,6 +200,15 @@ export function PerformancePanel() {
     if (!locked) startMove(e, note.id, current());
   };
 
+  /** Right-click: delete this note. */
+  const removeNote = (e: React.MouseEvent, note: PerfNote): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (locked) return;
+    setPerfNotes(deletePerfNote(current(), note.id));
+    selectPerfNote(null);
+  };
+
   const onVelDown = (e: React.PointerEvent, note: PerfNote): void => {
     if (e.button !== 0) return;
     selectPerfNote(note.id);
@@ -253,7 +262,7 @@ export function PerformancePanel() {
                 </div>
               ))}
             </div>
-            <div className={styles.perfRoll} ref={roll} data-locked={locked} onPointerDown={onGridDown}>
+            <div className={styles.perfRoll} ref={roll} data-locked={locked} onPointerDown={onGridDown} onContextMenu={(e) => e.preventDefault()}>
               <div className={styles.laneRows}>
                 {pads.map((_, i) => (
                   <div key={i} className={styles.laneRow} data-odd={i % 2 === 1}>
@@ -264,7 +273,7 @@ export function PerformancePanel() {
               <div
                 className={styles.perfLines}
                 style={{
-                  background: `linear-gradient(90deg, oklch(0.36 0.008 265) 1px, transparent 1px) 0 0 / ${100 / perfBars}% 100%, linear-gradient(90deg, oklch(0.25 0.008 265) 1px, transparent 1px) 0 0 / ${100 / (perfBars * 4)}% 100%, linear-gradient(90deg, oklch(0.195 0.006 265) 1px, transparent 1px) 0 0 / ${100 / total}% 100%`,
+                  background: `linear-gradient(90deg, oklch(0.36 0.008 265) 1px, transparent 1px) 0 0 / ${100 / perfBars}% 100%, linear-gradient(90deg, oklch(0.25 0.008 265) 1px, transparent 1px) 0 0 / ${100 / (perfBars * 4)}% 100%, linear-gradient(90deg, oklch(0.195 0.006 265) 1px, transparent 1px) 0 0 / ${100 / (grid === 4 / 3 || grid === 2 / 3 ? total / grid : total)}% 100%`,
                 }}
               />
               {notes.map((n) => (
@@ -283,6 +292,7 @@ export function PerformancePanel() {
                   }}
                   onPointerDown={(e) => onNoteDown(e, n)}
                   onFocus={() => selectPerfNote(n.id)}
+                  onContextMenu={(e) => removeNote(e, n)}
                 />
               ))}
               {takeNotes.map((n) => (

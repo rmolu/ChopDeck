@@ -38,8 +38,9 @@ export const padSchema = z.object({
 
 export const noteSchema = z.object({
   id: z.string(),
-  step: z.number().int().min(0).max(15),
-  len: z.number().int().min(1).max(16),
+  /** Where the note starts, in steps (16th notes) from the bar start. Whole numbers on the normal grid; thirds on the triplet grids. */
+  step: z.number().min(0).max(15.999),
+  len: z.number().min(0.1).max(16),
   pitch: z.number().int().min(0).max(127),
   vel: z.number().int().min(1).max(127),
 });
@@ -59,6 +60,8 @@ export const channelSchema = z.object({
   mute: z.boolean(),
   root: z.number().int().min(24).max(96),
   play: z.enum(['oneshot', 'hold']),
+  /** A built-in instrument (its preset ID) instead of a sample. Instrument channels can play chords. Null = a drum channel. */
+  instrument: z.string().nullable().default(null),
   /** THE note data: the drum rack and the piano roll are two views of these lists. */
   patterns: z.record(patternIdSchema, z.array(noteSchema)),
 });
@@ -91,6 +94,11 @@ export const exportSettingsSchema = z.object({
   zip: z.boolean().default(true),
 });
 
+export const QUANTIZE_IDS = ['Off', '1/8', '1/16', '1/32', '1/3', '1/6'] as const;
+export const SCALE_TYPES = ['off', 'major', 'minor', 'maj-pent', 'min-pent', 'blues', 'dorian', 'harm-minor'] as const;
+/** Scale highlighting in the piano roll: root is 0 (C) to 11 (B). */
+export const scaleSchema = z.object({ root: z.number().int().min(0).max(11).default(0), type: z.enum(SCALE_TYPES).default('off') });
+
 export const projectSchema = z.object({
   schemaVersion: z.literal(1),
   id: z.string(),
@@ -106,8 +114,10 @@ export const projectSchema = z.object({
   kit: z.string(),
   variation: patternIdSchema,
   swing: z.number().min(0).max(75),
-  quantize: z.enum(['Off', '1/8', '1/16', '1/32']),
-  channels: z.array(channelSchema).min(5).max(7),
+  /** '1/3' and '1/6' are triplet grids: 3 or 6 notes per beat. */
+  quantize: z.enum(QUANTIZE_IDS),
+  channels: z.array(channelSchema).min(5).max(11),
+  scale: scaleSchema.default({ root: 0, type: 'off' }),
   perfBars: z.union([z.literal(4), z.literal(8)]),
   perfNotes: z.array(perfNoteSchema),
   export: exportSettingsSchema,
@@ -120,5 +130,6 @@ export type Note = z.infer<typeof noteSchema>;
 export type SoundRef = z.infer<typeof soundRefSchema>;
 export type Channel = z.infer<typeof channelSchema>;
 export type PerfNote = z.infer<typeof perfNoteSchema>;
+export type Scale = z.infer<typeof scaleSchema>;
 export type ExportSettings = z.infer<typeof exportSettingsSchema>;
 export type Project = z.infer<typeof projectSchema>;

@@ -6,7 +6,9 @@ import { migrate } from './migrate';
 import { applyGroove, applyKit, hasAnyDrumNotes } from './patterns';
 import { PATTERN_IDS, projectSchema, type Project } from './schema';
 
-export const MAX_NOTES_PER_PATTERN = 16;
+/** Drum channels: one note per position (48 covers the finest triplet grid twice over). Instruments: chords. */
+export const MAX_NOTES_PER_PATTERN = 48;
+export const MAX_INSTRUMENT_NOTES = 192;
 export const MAX_PERF_NOTES = 2000;
 
 export type ParseResult = { ok: true; project: Project } | { ok: false; reason: 'newer' | 'invalid'; detail: string };
@@ -45,13 +47,17 @@ function checkLimitsAndReferences(p: Project): string | null {
     const length = pad.end - pad.start;
     if (length < CHOP_MIN_SEC - 1e-6 || length > CHOP_MAX_SEC + 1e-6) return 'a chop has an impossible length';
   }
+  if (p.channels.filter((c) => c.instrument === null).length > 7) return 'too many drum channels';
+  if (p.channels.filter((c) => c.instrument !== null).length > 4) return 'too many instruments';
   for (const ch of p.channels) {
     if (ch.sound.kind === 'kit' && !KIT_SOUND_ID.test(ch.sound.soundId)) return 'a drum channel uses an unknown sound';
     for (const id of PATTERN_IDS) {
       const notes = ch.patterns[id];
-      if (notes.length > MAX_NOTES_PER_PATTERN) return 'a pattern has too many notes';
-      if (new Set(notes.map((n) => n.step)).size !== notes.length) return 'two notes start on the same step';
-      if (notes.some((n) => n.step + n.len > 16)) return 'a note runs past the end of the bar';
+      const poly = ch.instrument !== null;
+      if (notes.length > (poly ? MAX_INSTRUMENT_NOTES : MAX_NOTES_PER_PATTERN)) return 'a pattern has too many notes';
+      const key = (n: (typeof notes)[number]): string => `${n.step.toFixed(3)}${poly ? `:${n.pitch}` : ''}`;
+      if (new Set(notes.map(key)).size !== notes.length) return 'two notes start on the same step';
+      if (notes.some((n) => n.step + n.len > 16.001)) return 'a note runs past the end of the bar';
     }
   }
   return null;

@@ -35,7 +35,7 @@ Today the repository contains only the design handoff (`design_handoff_chopdeck/
 | Sync to BPM | Vinyl-style speed change first; pitch-preserving stretch later (Milestone 13). |
 | Pad overlap | Switchable. Default: a new pad cuts the previous one. |
 | Re-recording | **Layers on top** of the existing performance. One Undo removes the whole take. |
-| Loop pads | **Hold to loop**: repeats while the key is held, stops on release. |
+| Loop pads | **Press to loop** (owner decision, 15 Nov 2026, replacing hold-to-loop): one press starts the loop and it repeats until interrupted: the same pad pressed again, another pad (Overlap off), Stop, or all-sounds-off. Letting go of the key does nothing. A recorded loop note ends where it was interrupted. |
 
 ---
 
@@ -666,7 +666,7 @@ Checklist: self-tests PASS in Safari and Firefox; app usable at 1280 wide. Commi
 **M13 — Pitch-preserving sync and key detection:** stretched copy rendered once in the background and cached (counts toward the memory budget), vinyl method as instant fallback; key estimate on upload, still editable; library chosen after a listening comparison.
 Checklist: Sync on + BPM change keeps pitch; key estimate is plausible and correctable. Commit `M13: time-stretch and key detection`.
 
-**M14 — Chords and built-in instruments:** design proposal first (2–3 options); relax the one-note-per-step rule per §7.2; add `instrument` to channels (`schemaVersion` 2, additive).
+**M14 — Chords and built-in instruments (built):** instrument rack tab, 8 synthesised instruments, chords on instrument channels, triplet grids (1/3 and 1/6 of a beat) and scale highlighting in the piano roll. Original note: design proposal first (2–3 options); relax the one-note-per-step rule per §7.2; add `instrument` to channels (`schemaVersion` 2, additive).
 Commit `M14: chords and instruments`.
 
 **Later candidates (not scheduled):** aligned audio stems; replace-mode recording option; multiple projects.

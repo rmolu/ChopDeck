@@ -28,7 +28,7 @@ function expectValid(notes: Note[]): void {
   expect(new Set(notes.map((x) => x.id)).size).toBe(notes.length);
   sorted.forEach((x, i) => {
     expect(Number.isInteger(x.step) && x.step >= 0 && x.step <= 15).toBe(true);
-    expect(Number.isInteger(x.len) && x.len >= 1 && x.step + x.len <= 16).toBe(true);
+    expect(x.len >= 0.25 && x.step + x.len <= 16).toBe(true);
     expect(x.pitch >= 0 && x.pitch <= 127 && x.vel >= 1 && x.vel <= 127).toBe(true);
     if (sorted[i + 1]) expect(x.step + x.len).toBeLessThanOrEqual(sorted[i + 1].step); // no overlap
   });
@@ -78,7 +78,7 @@ describe('patterns: piano-roll edits', () => {
   it('resizeNote stops at the next note and at the bar end', () => {
     expect(resizeNote([n(0), n(3)], 'n0', 8).find((x) => x.id === 'n0')!.len).toBe(3);
     expect(resizeNote([n(12)], 'n12', 9)[0].len).toBe(4);
-    expect(resizeNote([n(0, 4)], 'n0', 0)[0].len).toBe(1);
+    expect(resizeNote([n(0, 4)], 'n0', 0)[0].len).toBe(0.25); // the shortest note; the piano roll itself never asks for less than one grid cell
   });
 
   it('transpose clamps to the MIDI range; delete and clear remove notes', () => {
@@ -120,9 +120,9 @@ describe('patterns: piano-roll edits', () => {
 describe('patterns: the rack and the roll are views of one list', () => {
   it('rackView shows starts, velocity, pitch and the tail of longer notes', () => {
     const view = rackView([n(0, 3, 63, 90), n(8)]);
-    expect(view[0]).toEqual({ vel: 90, pitch: 63, covered: false });
+    expect(view[0]).toEqual({ vel: 90, pitch: 63, covered: false, extra: false });
     expect(view[1].covered && view[2].covered).toBe(true);
-    expect(view[3]).toEqual({ vel: 0, pitch: null, covered: false });
+    expect(view[3]).toEqual({ vel: 0, pitch: null, covered: false, extra: false });
     expect(view[8].vel).toBe(100);
   });
 
@@ -130,7 +130,7 @@ describe('patterns: the rack and the roll are views of one list', () => {
     let p = defaultProject();
     p = editNotes(p, 4, () => []);
     p = editNotes(p, 4, (notes) => drawNote(notes, 2, 67, 4, 'roll')); // piano roll
-    expect(rackView(p.channels[4].patterns.A)[2]).toEqual({ vel: 100, pitch: 67, covered: false });
+    expect(rackView(p.channels[4].patterns.A)[2]).toEqual({ vel: 100, pitch: 67, covered: false, extra: false });
     p = editNotes(p, 4, (notes, ch) => toggleStep(notes, 4, ch.root, 'rack')); // drum rack
     expect(p.channels[4].patterns.A).toEqual([
       { id: 'roll', step: 2, len: 2, pitch: 67, vel: 100 },

@@ -6,6 +6,8 @@ import type { EngineSnapshot, SnapshotPad, TimedEvent, Voice } from '../types';
 import { CLICK_HI, CLICK_LO, startClickVoice } from './click';
 import { startDrumVoice } from './drumVoice';
 import { startPadVoice, type PadVoiceParams } from './padVoice';
+import { startSynthVoice } from './synthVoice';
+import { getInstrument } from '../instruments/presets';
 
 export interface VoiceEnv {
   ctx: BaseAudioContext;
@@ -54,6 +56,10 @@ export function startVoiceForEvent(
 ): Voice | null {
   if (e.kind === 'drum') {
     const ch = s.channels[e.channel];
+    const preset = ch?.instrument ? getInstrument(ch.instrument) : undefined;
+    if (ch && preset) {
+      return startSynthVoice(env.ctx, env.dest, preset, { time: start, pitch: e.pitch, gain: volGain(ch.vol) * velGain(e.vel), velGain: velGain(e.vel), endTime: end, cutTime: cut });
+    }
     const buffer = ch && env.getBuffer(ch.bufferId);
     if (!ch || !buffer) return null;
     return startDrumVoice(env.ctx, env.dest, buffer, {

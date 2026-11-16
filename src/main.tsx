@@ -36,7 +36,7 @@ if (params.has('diag') || params.has('proof')) {
       const ui = uiStore.getState();
       return {
         workspace: ui.workspace,
-        channelCount: projectStore.getState().project.channels.length,
+        channelCount: projectStore.getState().project.channels.filter((c) => c.instrument === null).length,
         pianoRollOpen: ui.pianoRoll !== null,
         selection: ui.selection?.kind ?? null,
       };

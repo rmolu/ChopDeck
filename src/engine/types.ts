@@ -5,8 +5,8 @@ export type PatternId = 'A' | 'B' | 'C' | 'D';
 
 export interface Note {
   id: string;
-  step: number; // int 0–15
-  len: number; // int 1…16−step
+  step: number; // 0 to under 16; whole numbers, or thirds on triplet grids
+  len: number;
   pitch: number; // 0–127
   vel: number; // 1–127
 }
@@ -43,6 +43,8 @@ export interface SnapshotChannel {
   mute: boolean;
   root: number;
   play: 'oneshot' | 'hold';
+  /** Built-in instrument preset, or null for a sample channel. Instruments play chords: notes never cut each other. */
+  instrument?: string | null;
   notes: Note[]; // the current variation's notes
 }
 
@@ -54,7 +56,7 @@ export interface EngineSnapshot {
   padOverlap: boolean;
   variation: PatternId;
   perfBars: 4 | 8;
-  /** Recording grid in steps (2, 1 or 0.5), or null for quantize Off. */
+  /** Recording grid in steps (2, 1, 0.5, or 4/3 and 2/3 for triplets), or null for quantize Off. */
   quantize: number | null;
   pads: (SnapshotPad | null)[];
   channels: SnapshotChannel[];
@@ -67,6 +69,7 @@ export type TimedEvent =
       id: string;
       tStep: number;
       channel: number;
+      noteId: string;
       pitch: number;
       vel: number;
       endStep: number | null; // Hold channels: when the note is released. One-shot: null

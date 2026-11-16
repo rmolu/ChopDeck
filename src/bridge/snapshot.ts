@@ -3,7 +3,7 @@ import type { EngineSnapshot } from '../engine';
 import type { Project } from '../model/schema';
 
 /** Quantize setting -> grid size in steps (16th notes). */
-export const QUANTIZE_STEPS: Record<Project['quantize'], number | null> = { Off: null, '1/8': 2, '1/16': 1, '1/32': 0.5 };
+export const QUANTIZE_STEPS: Record<Project['quantize'], number | null> = { Off: null, '1/8': 2, '1/16': 1, '1/32': 0.5, '1/3': 4 / 3, '1/6': 2 / 3 };
 
 export function toSnapshot(p: Project, isReady: (audioId: string) => boolean = () => true): EngineSnapshot {
   return {
@@ -26,6 +26,7 @@ export function toSnapshot(p: Project, isReady: (audioId: string) => boolean = (
       mute: c.mute,
       root: c.root,
       play: c.play,
+      instrument: c.instrument,
       notes: c.patterns[p.variation],
     })),
     perfNotes: p.perfNotes,

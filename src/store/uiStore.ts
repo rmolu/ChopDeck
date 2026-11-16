@@ -37,6 +37,10 @@ export interface UiState {
   /** Length, in steps, of a note drawn in the piano roll. */
   rollDrawLen: 1 | 2 | 4 | 8;
   rollVelocityLane: boolean;
+  /** The piano roll's grid: 16ths, or triplets (3 or 6 notes per beat). */
+  rollGrid: '1/16' | '1/3' | '1/6';
+  /** Which rack is shown in Sketch. */
+  rackTab: 'drums' | 'instruments';
   /** Drum rack: steps on/off, or velocity bars. */
   rackView: 'steps' | 'velocity';
   sound: { sampleRate: number; state: 'locked' | 'running' | 'interrupted' };
@@ -85,12 +89,14 @@ export const uiStore = createStore<UiState>()((set) => ({
   rollLow: 48,
   rollDrawLen: 2,
   rollVelocityLane: false,
+  rollGrid: '1/16',
+  rackTab: 'drums',
   rackView: 'steps',
   sound: { sampleRate: 0, state: 'locked' },
   toast: null,
   selectedPad: 0,
   padHits: [0, 0, 0, 0, 0, 0, 0, 0],
-  drumHits: [0, 0, 0, 0, 0, 0, 0],
+  drumHits: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   zoom: 24,
   upload: null,
   uploadError: null,
