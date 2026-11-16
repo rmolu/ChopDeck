@@ -253,6 +253,7 @@ export function DrumRack() {
             <button
               key={t}
               className={styles.segButton}
+              style={{ whiteSpace: 'nowrap' }}
               aria-pressed={tab === t}
               onClick={() => uiStore.setState((s) => ({ rackTab: t, pianoRoll: s.rackTab === t ? s.pianoRoll : null, selection: null }))}
             >
