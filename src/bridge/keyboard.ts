@@ -42,6 +42,9 @@ export type Action =
   | { type: 'transposeSelected'; semitones: number }
   | { type: 'closePianoRoll' }
   | { type: 'clearSelection' }
+  | { type: 'selectAll' }
+  | { type: 'cut' }
+  | { type: 'duplicate' }
   | { type: 'copy' }
   | { type: 'paste' };
 
@@ -72,6 +75,15 @@ export function routeKeyDown(k: KeyInfo, ctx: RouterContext): Routed {
     if (k.code === 'KeyZ') return act({ type: k.shift ? 'redo' : 'undo' });
     if (k.code === 'KeyY' && k.ctrl && !k.shift) return act({ type: 'redo' });
     // Copy and paste notes in Sketch. With nothing selected the browser keeps its own copy.
+    if (ctx.workspace === 'sketch' && !k.shift && !k.repeat) {
+      // Select everything in the open piano roll, or else in the performance.
+      if (k.code === 'KeyA') return act({ type: 'selectAll' });
+      if (k.code === 'KeyX' && ctx.selection) return act({ type: 'cut' });
+      if (k.code === 'KeyD' && ctx.selection) return act({ type: 'duplicate' });
+      // Piano roll: move the selected notes a whole octave.
+      if (ctx.selection === 'roll' && k.target === 'other' && k.code === 'ArrowUp') return act({ type: 'transposeSelected', semitones: 12 });
+      if (ctx.selection === 'roll' && k.target === 'other' && k.code === 'ArrowDown') return act({ type: 'transposeSelected', semitones: -12 });
+    }
     if (ctx.workspace === 'sketch' && !k.shift && k.code === 'KeyC' && ctx.selection) return act({ type: 'copy' });
     if (ctx.workspace === 'sketch' && !k.shift && k.code === 'KeyV' && ctx.hasClipboard) return act({ type: 'paste' });
     return PASS;

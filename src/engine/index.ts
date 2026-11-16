@@ -497,6 +497,14 @@ export function loopStart(): void {
   emit('transport', { transport: 'loop' });
 }
 
+/** Play the loop from a given step (clicking a bar ruler). Ignored while a take is counting in or recording. */
+export function loopStartAt(step: number): void {
+  if (!ctx || take) return;
+  song.pause();
+  clock.start({ fromStep: ((Math.floor(step) % loopSteps(snapshot)) + loopSteps(snapshot)) % loopSteps(snapshot) });
+  emit('transport', { transport: 'loop' });
+}
+
 export function loopStop(): void {
   if (!ctx || !clock.running) return;
   // Space during a take keeps what was played; during the count-in it cancels.

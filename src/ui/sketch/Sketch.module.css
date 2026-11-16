@@ -1536,3 +1536,9 @@
 .soundItem[aria-checked='true'] {
   color: var(--accent);
 }
+.rollInner .rollRuler {
+  cursor: pointer;
+}
+.rollInner .rollRuler:hover {
+  background: oklch(0.2 0.008 265);
+}

@@ -228,3 +228,20 @@ describe('starred chops', () => {
     expect(r.ok && r.project.pads.every((p) => p && p.starred === false)).toBe(true);
   });
 });
+
+describe('piano roll shortcuts', () => {
+  it('Cmd+A, X, D and Cmd+arrows are routed in Sketch, and left alone in text fields', async () => {
+    const { routeKeyDown } = await import('../bridge/keyboard');
+    const key = (code: string, selection: 'roll' | 'perf' | null, target: 'other' | 'text' = 'other') =>
+      routeKeyDown({ code, shift: false, meta: true, ctrl: false, alt: false, repeat: false, target }, { workspace: 'sketch', channelCount: 5, pianoRollOpen: true, selection }).action;
+    expect(key('KeyA', null)).toEqual({ type: 'selectAll' });
+    expect(key('KeyA', null, 'text')).toBeNull();
+    expect(key('ArrowUp', 'roll')).toEqual({ type: 'transposeSelected', semitones: 12 });
+    expect(key('ArrowDown', 'roll')).toEqual({ type: 'transposeSelected', semitones: -12 });
+    expect(key('ArrowUp', 'perf')).toBeNull();
+    expect(key('KeyX', 'roll')).toEqual({ type: 'cut' });
+    expect(key('KeyD', 'perf')).toEqual({ type: 'duplicate' });
+    expect(key('KeyX', null)).toBeNull();
+    expect(key('KeyZ', 'roll')).toEqual({ type: 'undo' });
+  });
+});

@@ -13,6 +13,7 @@ import {
   setScale,
   togglePianoRoll,
 } from '../../bridge/sketch';
+import { playFrom } from '../../bridge/engineBridge';
 import { GRID_LABELS, gridSteps } from '../../bridge/snapshot';
 import { onFrame } from '../../bridge/visualClock';
 import { deleteNotes, drawNote, isPoly, moveNotes, newNoteId, noteName, resizeNote, setVelocity, snapDown, snapTo } from '../../model/patterns';
@@ -341,7 +342,18 @@ export function PianoRoll({ index }: { index: number }) {
       <div className={styles.rollScroll} ref={scroller}>
         <div className={styles.rollInner}>
           <span className={styles.rollCorner} />
-          <div className={styles.rollRuler} aria-hidden="true">
+          <div
+            className={styles.rollRuler}
+            role="button"
+            tabIndex={-1}
+            aria-label="Bar ruler: click to play from that point"
+            title="Click to play from here"
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              playFrom(snapDown(clamp(((e.clientX - rect.left) / rect.width) * SPAN, 0, SPAN - 1), Math.max(1, g)));
+            }}
+          >
             {Array.from({ length: 16 }, (_, beat) => (
               <span key={beat} className={styles.rollRulerMark} data-bar={beat % 4 === 0 || undefined} style={{ left: `${(beat / 16) * 100}%` }}>
                 {beat % 4 === 0 ? `Bar ${beat / 4 + 1}${repeat && beat >= 8 ? ' (repeat)' : ''}` : (beat % 4) + 1}
@@ -458,7 +470,7 @@ export function PianoRoll({ index }: { index: number }) {
       </div>
       <div className={styles.rollHint}>
         Click to draw, drag a note to move it, drag its right edge to resize, right-click it to delete. Hold and drag on empty space to select several, Shift-click
-        to add one; then move, resize, delete, or copy and paste them (Cmd/Ctrl+C, V). Scroll sideways for bars 3–4 and up or down for other octaves.{poly && otherNotes.length ? ' Grey notes belong to your other instruments.' : ''}{poly ? ' Notes on the same step make a chord.' : ''}
+        to add one; then move, resize, delete, or copy and paste them (Cmd/Ctrl+C, V). Scroll sideways for bars 3–4 and up or down for other octaves. Click the bar ruler to play from there. Cmd/Ctrl+A selects all, X cuts, D duplicates, ↑ ↓ moves an octave.{poly && otherNotes.length ? ' Grey notes belong to your other instruments.' : ''}{poly ? ' Notes on the same step make a chord.' : ''}
       </div>
     </div>
   );

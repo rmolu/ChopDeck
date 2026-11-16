@@ -108,6 +108,13 @@ export function togglePlay(): void {
   else engine.loopStart();
 }
 
+/** Click on a bar ruler: play from that step (and keep playing if already playing). */
+export function playFrom(step: number): void {
+  if (uiStore.getState().recPhase !== 'off') return;
+  void engine.resume().then(refreshSound);
+  engine.loopStartAt(step);
+}
+
 export function backToStart(): void {
   if (uiStore.getState().workspace === 'chop') return engine.songSeek(0);
   if (engine.getPosition().transport !== 'loop') return;
@@ -170,6 +177,27 @@ export function runAction(a: Action): void {
       return a.target === 'roll' ? moveSelectedRollNote(a.steps) : nudgeSelectedPerfNote(a.steps);
     case 'transposeSelected':
       return transposeSelectedRollNote(a.semitones);
+    case 'selectAll': {
+      const ui = uiStore.getState();
+      const p = projectStore.getState().project;
+      if (ui.pianoRoll !== null) {
+        const end = p.repeatHalf ? 32 : 64;
+        const ids = (p.channels[ui.pianoRoll]?.patterns[p.variation] ?? []).filter((n) => n.step < end).map((n) => n.id);
+        return uiStore.setState({ selection: ids.length ? { kind: 'roll', ids } : null });
+      }
+      const ids = p.perfNotes.filter((n) => n.start < p.perfBars * 16).map((n) => n.id);
+      return uiStore.setState({ selection: ids.length ? { kind: 'perf', ids } : null });
+    }
+    case 'cut': {
+      const roll = uiStore.getState().selection?.kind === 'roll';
+      if (roll ? copyRollNotes() : copyPerfNotes()) (roll ? deleteSelectedRollNote : deleteSelectedPerfNote)();
+      return;
+    }
+    case 'duplicate': {
+      const roll = uiStore.getState().selection?.kind === 'roll';
+      if (roll ? copyRollNotes() : copyPerfNotes()) (roll ? pasteRollNotes : pastePerfNotes)();
+      return;
+    }
     case 'copy':
       return void (uiStore.getState().selection?.kind === 'roll' ? copyRollNotes() : copyPerfNotes());
     case 'paste':

@@ -55,13 +55,15 @@ export class Clock {
   constructor(private deps: ClockDeps) {}
 
   /** `countIn`: start with one count-in bar, then a take (PLAN.md §6.7). */
-  start(opts: { countIn?: boolean } = {}): void {
+  /** `fromStep`: begin at that step of the loop instead of the top (whole steps). */
+  start(opts: { countIn?: boolean; fromStep?: number } = {}): void {
     if (this.running) this.stop();
     const now = this.deps.now();
     this.bpm = this.deps.getSnapshot().bpm;
     this.startTime = now + START_DELAY;
-    this.anchors = [{ step: 0, time: this.startTime, stepDur: stepDur(this.bpm) }];
-    this.nextWindow = 0;
+    const from = opts.countIn ? 0 : Math.max(0, Math.floor(opts.fromStep ?? 0));
+    this.anchors = [{ step: from, time: this.startTime, stepDur: stepDur(this.bpm) }];
+    this.nextWindow = from;
     this.origin = this.prevOrigin = this.originFrom = 0;
     this.take = opts.countIn ? { start: STEPS_PER_BAR, end: STEPS_PER_BAR + loopSteps(this.deps.getSnapshot()), started: false } : null;
     this.lastWall = this.deps.wallNow();
