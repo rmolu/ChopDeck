@@ -15,6 +15,8 @@ export interface VoiceEnv {
   getBuffer(id: string): AudioBuffer | undefined;
   /** The reversed copy of a pad's region (built on first use). */
   getReversed(pad: SnapshotPad): AudioBuffer | undefined;
+  /** The tempo-synced copy that keeps its pitch (already reversed if the pad is), if one has been made. */
+  getStretched?(pad: SnapshotPad, bpm: number): AudioBuffer | undefined;
 }
 
 /** The audio a pad plays: the song itself, or the reversed copy of its region. */
@@ -46,6 +48,18 @@ export function padVoiceParams(
   };
 }
 
+/**
+ * Everything needed to start a pad voice: which audio, from where, how fast. A synced pad uses its
+ * stretched copy (pitch kept) when it exists, and the vinyl method (speed and pitch move together) until then.
+ */
+export function padPlayback(env: VoiceEnv, pad: SnapshotPad, bpm: number, vel: number, sampleRate: number = env.ctx.sampleRate): (Omit<PadVoiceParams, 'time' | 'endTime' | 'cutTime'> & { buffer: AudioBuffer }) | null {
+  const params = padVoiceParams(pad, bpm, vel, sampleRate);
+  const stretched = env.getStretched?.(pad, bpm);
+  if (stretched) return { ...params, buffer: stretched, offset: 0, duration: stretched.duration, rate: semitoneRatio(pad.pitch) };
+  const source = padSource(env, pad);
+  return source ? { ...params, buffer: source.buffer, offset: source.offset } : null;
+}
+
 export function startVoiceForEvent(
   env: VoiceEnv,
   s: EngineSnapshot,
@@ -73,11 +87,10 @@ export function startVoiceForEvent(
   }
   if (e.kind === 'pad') {
     const pad = s.pads[e.pad];
-    const source = pad && padSource(env, pad);
-    if (!pad || !source) return null;
-    return startPadVoice(env.ctx, env.dest, source.buffer, {
-      ...padVoiceParams(pad, s.bpm, e.vel, env.ctx.sampleRate),
-      offset: source.offset,
+    const play = pad && padPlayback(env, pad, s.bpm, e.vel);
+    if (!pad || !play) return null;
+    return startPadVoice(env.ctx, env.dest, play.buffer, {
+      ...play,
       time: start,
       endTime: end,
       cutTime: cut,

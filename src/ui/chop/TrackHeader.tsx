@@ -4,6 +4,7 @@ import type { TrackMeta } from '../../model/schema';
 import { useProject } from '../../store/projectStore';
 import { uiStore, useUi } from '../../store/uiStore';
 import { toggleOverlap } from '../../bridge/pads';
+import * as engine from '../../engine';
 import { Toggle } from './ChopEditor';
 import styles from './Chop.module.css';
 import { formatClock } from './viewMath';
@@ -73,7 +74,7 @@ export function TrackHeader({ track }: { track: TrackMeta }) {
           <select
             className={styles.chip}
             aria-label="Song key"
-            title="Set the song's key"
+            title="The song's key. ChopDeck estimates it when you upload; change it here if it is wrong."
             value={track.key ?? ''}
             onChange={(e) => {
               setTrackKey(track.id, e.target.value || null);
@@ -87,6 +88,19 @@ export function TrackHeader({ track }: { track: TrackMeta }) {
               </option>
             ))}
           </select>
+          {!track.key && (
+            <button
+              className={styles.chip}
+              title="Estimate the key from the audio. It is a best guess; you can change it."
+              onClick={() => {
+                const key = engine.hasAudio(track.audioId) ? engine.detectKey(track.audioId) : null;
+                if (key) setTrackKey(track.id, key);
+                uiStore.getState().showToast(key ? `Key estimate: ${key}. Change it if it sounds wrong.` : 'Could not estimate the key of this song', key ? 'accent' : 'dim');
+              }}
+            >
+              Estimate key
+            </button>
+          )}
           <span className={styles.chip}>{formatClock(track.durationSec)}</span>
           <span className={`${styles.chip} ${styles.chipSync}`}>Chops sync to {projectBpm}</span>
         </div>

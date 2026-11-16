@@ -134,6 +134,9 @@ export async function uploadFile(file: File): Promise<void> {
 
   progress(file.name, 75, 'Detecting BPM');
   const detected = await engine.detectBpm(audioId);
+  progress(file.name, 85, 'Estimating key');
+  await new Promise((r) => setTimeout(r, 0)); // let the progress text show first
+  const detectedKey = engine.detectKey(audioId);
 
   // Audio is written BEFORE any project that refers to it.
   progress(file.name, 92, 'Saving');
@@ -163,7 +166,7 @@ export async function uploadFile(file: File): Promise<void> {
     sampleRate: info.sampleRate,
     bpm: detected === null ? null : Math.round(detected),
     bpmSource: 'detected',
-    key: null,
+    key: detectedKey,
     sha256: hash,
     addedAt: Date.now(),
   };

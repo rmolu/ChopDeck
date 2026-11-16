@@ -136,7 +136,9 @@ export function ChopEditor() {
             ))}
           </div>
           <Toggle label="Reverse" on={pad.reverse} onToggle={() => updatePad(index, { reverse: !pad.reverse })} />
-          <Toggle label={`Sync to ${projectBpm} BPM`} on={pad.sync} onToggle={() => updatePad(index, { sync: !pad.sync })} />
+          <span title="Plays the chop at the project tempo. The pitch stays the same (for very large tempo changes, the pitch moves with the speed).">
+            <Toggle label={`Sync to ${projectBpm} BPM`} on={pad.sync} onToggle={() => updatePad(index, { sync: !pad.sync })} />
+          </span>
           <button className={styles.clearPad} onClick={() => clearPad(index)}>
             Clear pad
           </button>

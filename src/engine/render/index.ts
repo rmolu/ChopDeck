@@ -23,13 +23,14 @@ export async function renderSnapshot(
   getBuffer: (id: string) => AudioBuffer | undefined,
   opts: RenderOptions,
   getReversed: (pad: SnapshotPad) => AudioBuffer | undefined = () => undefined,
+  getStretched?: (pad: SnapshotPad, bpm: number) => AudioBuffer | undefined,
 ): Promise<AudioBuffer> {
   const sampleRate = opts.sampleRate ?? EXPORT_RATE;
   const windows = opts.loops * loopSteps(s);
   const seconds = windows * stepDur(s.bpm) + opts.tailSec;
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
   const master = buildMaster(ctx, { limiter: opts.limiter ?? true });
-  const env = { ctx, dest: master.input, getBuffer, getReversed };
+  const env = { ctx, dest: master.input, getBuffer, getReversed, getStretched };
   for (const ev of collectEvents(s, windows, { includePerformance: opts.includePerformance ?? true })) {
     startVoiceForEvent(env, s, ev.event, ev.start, ev.end, ev.cut);
   }

@@ -15,7 +15,9 @@ import { ensureReversed, pruneReversed } from './reverse';
 import { SongPlayer } from './songPlayer';
 import { loopSteps } from './timeline';
 import type { EngineSnapshot, PerfNote, SnapshotPad, Voice } from './types';
-import { padSource, padVoiceParams, type VoiceEnv } from './voices/dispatch';
+import { padPlayback, type VoiceEnv } from './voices/dispatch';
+import { detectKey as detectSamplesKey } from './key';
+import { getStretched, Stretcher, syncSpeed } from './stretchCache';
 import { startDrumVoice, type DrumVoice } from './voices/drumVoice';
 import { startPadVoice, type PadVoice } from './voices/padVoice';
 import { startSynthVoice } from './voices/synthVoice';
@@ -47,6 +49,7 @@ let clock: Clock;
 let song: SongPlayer;
 let voiceEnv: VoiceEnv;
 let reverseTimer: ReturnType<typeof setTimeout> | undefined;
+let stretcher: Stretcher | null = null;
 let snapshot: EngineSnapshot = EMPTY;
 let interrupted = false;
 let hasRun = false;
@@ -117,8 +120,10 @@ export async function init(): Promise<void> {
     dest: master.input,
     getBuffer: (id: string) => buffers.get(id),
     getReversed: (pad: SnapshotPad) => ensureReversed(buffers, pad),
+    getStretched: (pad: SnapshotPad, bpm: number) => getStretched(buffers, pad, bpm),
   };
   voiceEnv = env;
+  stretcher = new Stretcher(buffers, new Worker(new URL('./stretchWorker.ts', import.meta.url), { type: 'module' }));
   sink = createLiveSink(env, () => snapshot);
   const audio = ctx;
   clock = new Clock({
@@ -268,6 +273,8 @@ export function sync(s: EngineSnapshot): void {
   reverseTimer = setTimeout(() => {
     pruneReversed(buffers, snapshot.pads);
     for (const pad of snapshot.pads) if (pad?.reverse && pad.ready) ensureReversed(buffers, pad);
+    // Tempo-synced copies that keep their pitch are made in the background.
+    stretcher?.want(snapshot.pads, snapshot.bpm);
   }, 150);
 }
 
@@ -277,8 +284,8 @@ export function padDown(i: number): number {
   const id = nextTriggerId++;
   if (!ctx) return id;
   const pad = snapshot.pads[i];
-  const source = pad?.ready ? padSource(voiceEnv, pad) : null;
-  if (!pad || !source) return id;
+  const play = pad?.ready ? padPlayback(voiceEnv, pad, snapshot.bpm, LIVE_VELOCITY) : null;
+  if (!pad || !play) return id;
   const now = ctx.currentTime;
   // A loop pad that is already looping: pressing it again stops it.
   const running = latched.get(i);
@@ -295,10 +302,10 @@ export function padDown(i: number): number {
     }
   }
   if (!snapshot.padOverlap) sink.releaseKind('pad', CUT_FADE);
-  const params = padVoiceParams(pad, snapshot.bpm, LIVE_VELOCITY, ctx.sampleRate);
-  const voice = startPadVoice(ctx, master.input, source.buffer, { ...params, offset: source.offset, time: now, endTime: null, cutTime: null });
+  const params = play;
+  const voice = startPadVoice(ctx, master.input, play.buffer, { ...play, time: now, endTime: null, cutTime: null });
   livePadVoices.set(voice, i);
-  padPlay = { voice, pad: i, startedAt: now, start: pad.start, end: pad.end, reverse: pad.reverse, rate: params.rate, loops: pad.mode === 'loop' };
+  padPlay = { voice, pad: i, startedAt: now, start: pad.start, end: pad.end, reverse: pad.reverse, rate: semitoneRatio(pad.pitch) * syncSpeed(pad, snapshot.bpm), loops: pad.mode === 'loop' };
   // Gate pads stop when the key is let go. Loop pads carry on until interrupted.
   if (pad.mode === 'loop') latched.set(i, { id, voice, releaseSec: params.releaseSec });
   else held.set(id, { voice, releaseSec: params.releaseSec, sustained: pad.mode === 'gate' });
@@ -569,7 +576,8 @@ export function getPosition(): {
  */
 export async function renderPreview(opts: { loops: number; of?: EngineSnapshot }): Promise<AudioBuffer> {
   const s = opts.of ?? snapshot;
-  const buffer = await renderSnapshot(s, (id) => buffers.get(id), { loops: opts.loops, tailSec: 2 }, (pad) => ensureReversed(buffers, pad));
+  await stretcher?.whenReady(s.pads, s.bpm);
+  const buffer = await renderSnapshot(s, (id) => buffers.get(id), { loops: opts.loops, tailSec: 2 }, (pad) => ensureReversed(buffers, pad), (pad, bpm) => getStretched(buffers, pad, bpm));
   const loopSec = opts.loops * loopSteps(s) * stepDur(s.bpm);
   const keep = trimmedLength(buffer, loopSec);
   if (keep === buffer.length) return buffer;
@@ -579,8 +587,24 @@ export async function renderPreview(opts: { loops: number; of?: EngineSnapshot }
 }
 
 /** One chop as a file for the export package (sound-shaping printed, no volume). Null if its audio is not loaded. */
-export const renderChop = (pad: SnapshotPad, bpm: number): Promise<AudioBuffer | null> =>
-  renderChopFile(pad, bpm, { getBuffer: (id) => buffers.get(id), getReversed: (p) => ensureReversed(buffers, p) });
+export async function renderChop(pad: SnapshotPad, bpm: number): Promise<AudioBuffer | null> {
+  await stretcher?.whenReady([pad], bpm);
+  return renderChopFile(pad, bpm, { getBuffer: (id) => buffers.get(id), getReversed: (p) => ensureReversed(buffers, p), getStretched: (p, b) => getStretched(buffers, p, b) });
+}
+
+/** True while tempo-synced copies are still being made (pads play the vinyl way until they are ready). */
+export const isStretching = (): boolean => stretcher?.busy ?? false;
+
+/** Is this pad playing from its pitch-keeping copy right now? */
+export function padKeepsPitch(pad: SnapshotPad, bpm: number): boolean {
+  return getStretched(buffers, pad, bpm) !== undefined;
+}
+
+/** Estimate a loaded song's key ("Am", "F♯"…), or null if it cannot tell. */
+export function detectKey(audioId: string): string | null {
+  const mono = getMono(audioId);
+  return mono ? detectSamplesKey(mono.samples, mono.sampleRate) : null;
+}
 
 /** One drum sound as a file for the export package. Null if it is not loaded. */
 export async function renderSound(bufferId: string): Promise<AudioBuffer | null> {

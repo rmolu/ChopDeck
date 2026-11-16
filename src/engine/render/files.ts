@@ -2,10 +2,10 @@
 // code as playback. 48 kHz.
 import { EXPORT_RATE, MIN_FADE } from '../constants';
 import type { SnapshotPad } from '../types';
-import { padSource, padVoiceParams, type VoiceEnv } from '../voices/dispatch';
+import { padPlayback, type VoiceEnv } from '../voices/dispatch';
 import { startPadVoice } from '../voices/padVoice';
 
-type Sources = Pick<VoiceEnv, 'getBuffer' | 'getReversed'>;
+type Sources = Pick<VoiceEnv, 'getBuffer' | 'getReversed' | 'getStretched'>;
 
 /**
  * One pass of a chop with its sound-shaping printed: trim, reverse, pitch, sync speed, filters,
@@ -13,18 +13,16 @@ type Sources = Pick<VoiceEnv, 'getBuffer' | 'getReversed'>;
  * and no attack, so it repeats seamlessly in a sampler. Stereo.
  */
 export async function renderChop(pad: SnapshotPad, bpm: number, sources: Sources): Promise<AudioBuffer | null> {
-  const ctx0 = { sampleRate: EXPORT_RATE };
-  const params = padVoiceParams(pad, bpm, 127, ctx0.sampleRate);
+  // The audio is chosen first (it sets the length), then the real context is made to that length.
+  const params = padPlayback({ ctx: null as unknown as BaseAudioContext, dest: null as unknown as AudioNode, ...sources }, pad, bpm, 127, EXPORT_RATE);
+  if (!params) return null;
   const frames = Math.max(1, Math.ceil((params.duration / params.rate) * EXPORT_RATE));
   const ctx = new OfflineAudioContext(2, frames, EXPORT_RATE);
-  const source = padSource({ ctx, dest: ctx.destination, ...sources }, pad);
-  if (!source) return null;
-  startPadVoice(ctx, ctx.destination, source.buffer, {
+  startPadVoice(ctx, ctx.destination, params.buffer, {
     ...params,
     gain: 1,
     mode: 'oneshot',
     attack: pad.mode === 'loop' ? MIN_FADE : params.attack,
-    offset: source.offset,
     time: 0,
     endTime: null,
     cutTime: null,

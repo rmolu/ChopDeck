@@ -663,7 +663,7 @@ Checklist: counts/sizes update; MP3 plays; DAW choice changes octave names. Comm
 **M12 — Hardening:** Safari/Firefox pass; 1280×800 pass; full screen-reader labels; optional installable web app / free hosting (owner decides then).
 Checklist: self-tests PASS in Safari and Firefox; app usable at 1280 wide. Commit `M12: browser and accessibility hardening`.
 
-**M13 — Pitch-preserving sync and key detection:** stretched copy rendered once in the background and cached (counts toward the memory budget), vinyl method as instant fallback; key estimate on upload, still editable; library chosen after a listening comparison.
+**M13 — Pitch-preserving sync and key detection (built; own stretcher in `engine/stretch.ts`, no library; falls back to vinyl outside 0.5×–2×):** stretched copy rendered once in the background and cached (counts toward the memory budget), vinyl method as instant fallback; key estimate on upload, still editable; library chosen after a listening comparison.
 Checklist: Sync on + BPM change keeps pitch; key estimate is plausible and correctable. Commit `M13: time-stretch and key detection`.
 
 **M14 — Chords and built-in instruments (built):** instrument rack tab, 8 synthesised instruments, chords on instrument channels, triplet grids (1/3 and 1/6 of a beat) and scale highlighting in the piano roll. Original note: design proposal first (2–3 options); relax the one-note-per-step rule per §7.2; add `instrument` to channels (`schemaVersion` 2, additive).
