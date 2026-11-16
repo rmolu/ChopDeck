@@ -11,7 +11,7 @@ const swung: MidiOpts = { straight: false };
 type MidiOpts = { straight: boolean };
 
 const track = { id: 't1', audioId: 'a1', title: 'Song', artist: '', fileName: 'song.mp3', durationSec: 60, pitch: 0, sampleRate: 44100, bpm: 100, bpmSource: 'manual' as const, key: 'F♯m', sha256: 'x', addedAt: 0 };
-const pad = { name: 'Chop A', trackId: 't1', start: 1, end: 3, pitch: 0, vol: 0.8, hp: 0, lp: 1, attack: 0.04, release: 0.3, mode: 'oneshot' as const, reverse: false, sync: true };
+const pad = { name: 'Chop A', trackId: 't1', start: 1, end: 3, pitch: 0, vol: 0.8, hp: 0, lp: 1, attack: 0.04, release: 0.3, mode: 'oneshot' as const, reverse: false, sync: true, starred: false };
 
 function full(): Project {
   const p = defaultProject();

@@ -212,3 +212,19 @@ describe('drum keys and swing', () => {
     expect(ev.find((e) => e.kind === 'drum' && e.channel === 5)!.tStep).toBe(1);
   });
 });
+
+describe('starred chops', () => {
+  it('Find samples replaces every pad except the starred ones', () => {
+    const track = { id: 't', bpm: 120, durationSec: 100 };
+    const first = padsFromPositions([1, 2, 3, 4, 5, 6, 7, 8], track);
+    const kept = first.map((p, i) => (p && i === 2 ? { ...p, starred: true, name: 'Keeper', pitch: 3 } : p));
+    const next = padsFromPositions([11, 12, 13, 14, 15, 16, 17, 18], track, kept);
+    expect(next[2]).toBe(kept[2]);
+    expect(next.map((p) => p!.start)).toEqual([11, 12, 3, 14, 15, 16, 17, 18]);
+    // Older projects have no stars yet.
+    const old = JSON.parse(JSON.stringify({ ...defaultProject(), tracks: [{ id: 't', audioId: 'a', title: 'x', artist: '', fileName: 'x.wav', durationSec: 100, sampleRate: 44100, bpm: 120, bpmSource: 'manual', key: null, sha256: 'h', addedAt: 1 }], pads: first }));
+    for (const p of old.pads) delete p.starred;
+    const r = parseProject(old);
+    expect(r.ok && r.project.pads.every((p) => p && p.starred === false)).toBe(true);
+  });
+});

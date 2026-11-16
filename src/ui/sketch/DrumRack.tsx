@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { addInstrumentChannel, addRackChannel, deleteRackChannel, drumPress, nextInstrument, renameRackChannel, setChannelVolume, setRepeat, setSwing, soloRackChannel, setRackVelocity, setVariation, swapChannelSound, toggleMute, togglePianoRoll, toggleRackStep } from '../../bridge/sketch';
+import { addInstrumentChannel, addRackChannel, deleteRackChannel, drumPress, renameRackChannel, setInstrument, setChannelVolume, setRepeat, setSwing, soloRackChannel, setRackVelocity, setVariation, swapChannelSound, toggleMute, togglePianoRoll, toggleRackStep } from '../../bridge/sketch';
 import { onFrame } from '../../bridge/visualClock';
+import * as engine from '../../engine';
 import { GROOVES, KITS, MAX_CHANNELS } from '../../model/grooves';
 import { rackGrid } from '../../bridge/snapshot';
 import { drumKeyLabel, isPoly, MAX_INSTRUMENTS, noteName, rackCells } from '../../model/patterns';
@@ -54,6 +55,49 @@ function Volume({ index, vol, name }: { index: number; vol: number; name: string
       <div className={styles.volTrack}>
         <div className={styles.volFill} style={{ width: `${vol * 100}%` }} />
       </div>
+    </div>
+  );
+}
+
+/** "Sound": a list of every built-in instrument. Picking one plays it. */
+function SoundMenu({ index, current, name }: { index: number; current: string | null; name: string }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event): void => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !wrap.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener('pointerdown', close);
+    window.addEventListener('keydown', close);
+    return () => {
+      window.removeEventListener('pointerdown', close);
+      window.removeEventListener('keydown', close);
+    };
+  }, [open]);
+  return (
+    <div className={styles.soundWrap} ref={wrap}>
+      <button className={styles.swap} aria-label={`${name}: choose instrument sound`} aria-haspopup="menu" aria-expanded={open} title="Choose the instrument sound" onClick={() => setOpen(!open)}>
+        Sound
+      </button>
+      {open && (
+        <div className={styles.soundMenu} role="menu" aria-label="Instrument sounds">
+          {engine.INSTRUMENTS.map((p) => (
+            <button
+              key={p.id}
+              role="menuitemradio"
+              aria-checked={p.id === current}
+              className={styles.soundItem}
+              onClick={() => {
+                setInstrument(index, p.id);
+                setOpen(false);
+              }}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -168,9 +212,7 @@ const ChannelRow = memo(function ChannelRow({ index, g, cells, repeat, onScroll 
       )}
       <Volume index={index} vol={ch.vol} name={ch.name} />
       {inst ? (
-        <button className={styles.swap} aria-label={`${ch.name}: next instrument sound`} title="Switch to the next instrument sound" onClick={() => nextInstrument(index)}>
-          Sound
-        </button>
+        <SoundMenu index={index} current={ch.instrument} name={ch.name} />
       ) : (
         <button className={styles.swap} aria-label={`Swap ${ch.name} for your own sample`} title="Replace with your own sample" onClick={() => void swapChannelSound(index)}>
           Swap
@@ -474,7 +516,7 @@ export function DrumRack() {
         )}
         <span>
           {tab === 'instruments'
-            ? 'Sound switches the instrument. The keyboard icon opens the piano roll, where you can stack notes into chords.'
+            ? 'Sound lists the instruments to choose from. The keyboard icon opens the piano roll, where you can stack notes into chords.'
             : rackView === 'velocity'
             ? 'Click or drag a step up and down to set how hard it hits.'
             : "Click steps to toggle. Right-click a light to solo. ··· renames or deletes a channel. Swap loads your own one-shot. The keyboard icon opens a channel's piano roll for pitch."}

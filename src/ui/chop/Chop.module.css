@@ -884,3 +884,26 @@ select.chip {
   display: inline-flex;
   gap: 2px;
 }
+.padWrap {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.padStar {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-small);
+  opacity: 0.45;
+}
+.padStar:hover,
+.padStar[data-on='true'] {
+  opacity: 1;
+}
+.padStar:hover {
+  background: oklch(0 0 0 / 0.12);
+}

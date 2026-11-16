@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { getPeaks } from '../../bridge/library';
-import { padPress, padRelease } from '../../bridge/pads';
+import { padPress, padRelease, toggleStar } from '../../bridge/pads';
 import { PAD_HUES, PAD_LABELS, padColor, padInk } from '../../model/pads';
 import type { Pad, TrackMeta } from '../../model/schema';
 import { useProject } from '../../store/projectStore';
@@ -70,6 +70,7 @@ function PadTile({ index }: { index: number }) {
   }
   const hue = PAD_HUES[index];
   return (
+    <div className={styles.padWrap}>
     <button
       ref={el}
       className={styles.pad}
@@ -96,6 +97,20 @@ function PadTile({ index }: { index: number }) {
       </span>
       <span className={styles.padName}>{pad.name}</span>
     </button>
+      <button
+        className={styles.padStar}
+        data-on={pad.starred}
+        aria-pressed={pad.starred}
+        aria-label={`${pad.starred ? 'Unstar' : 'Star'} ${pad.name}`}
+        title={pad.starred ? 'Starred: Find samples will keep this chop. Click to unstar.' : 'Star this chop so Find samples keeps it'}
+        style={{ color: padInk(index) }}
+        onClick={() => toggleStar(index)}
+      >
+        <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+          <path d="M10 1.8l2.5 5.2 5.7.8-4.1 4 1 5.7L10 14.8 4.9 17.5l1-5.7-4.1-4 5.7-.8z" fill={pad.starred ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+        </svg>
+      </button>
+    </div>
   );
 }
 

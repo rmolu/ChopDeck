@@ -1407,3 +1407,132 @@
   border-left: 2px solid oklch(0.82 0.14 78 / 0.7);
   font-weight: 600;
 }
+
+/* ---- piano roll: one scrolling sheet, 4 bars wide and 8 octaves tall ---- */
+.rollScroll {
+  margin: 8px 10px 6px;
+  height: 340px;
+  overflow: auto;
+  border-radius: 5px;
+  background: var(--inset);
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.4 0.008 265) transparent;
+  overscroll-behavior: contain;
+}
+.rollInner {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  /* The keys stay put; the note area is twice the visible width, so two of the four bars show at once. */
+  width: calc(200% - 62px);
+}
+.rollInner .rollGrid {
+  overflow: hidden;
+  border-radius: 0;
+}
+.rollCorner {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 6;
+  background: oklch(0.165 0.006 265);
+}
+.rollInner .rollRuler {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: oklch(0.165 0.006 265);
+}
+.rollInner .keys {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  border-radius: 0;
+}
+.rollVelLabel {
+  position: sticky;
+  left: 0;
+  bottom: 0;
+  z-index: 6;
+  background: oklch(0.165 0.006 265);
+  font-size: 9px;
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 3px;
+}
+.rollVelLane {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  height: 44px;
+  background: oklch(0.12 0.005 265);
+  border-top: 1px solid oklch(0.3 0.008 265);
+  touch-action: none;
+}
+.rollRepeatShade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  right: 0;
+  background: oklch(0.1 0.005 265 / 0.45);
+  cursor: not-allowed;
+}
+.rollGhost,
+.rollGhostOther {
+  position: absolute;
+  height: 12px;
+  margin-left: 1px;
+  border-radius: 3px;
+  pointer-events: none;
+}
+.rollGhost {
+  background: oklch(0.82 0.14 78 / 0.22);
+  border: 1px dashed oklch(0.82 0.14 78 / 0.5);
+  color: oklch(0.82 0.14 78 / 0.7);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  padding-left: 4px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.rollGhostOther {
+  background: oklch(0.75 0.01 265 / 0.28);
+  border: 1px solid oklch(0.75 0.01 265 / 0.35);
+}
+.soundWrap {
+  position: relative;
+  display: grid;
+}
+.soundMenu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  min-width: 150px;
+  padding: 4px;
+  border-radius: var(--r-segment);
+  background: var(--raised);
+  border: 1px solid oklch(0.33 0.008 265);
+  box-shadow: 0 8px 24px oklch(0 0 0 / 0.5);
+  display: flex;
+  flex-direction: column;
+}
+.soundItem {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--r-small);
+  text-align: left;
+  font-size: 12px;
+  color: var(--muted);
+}
+.soundItem:hover {
+  background: oklch(0.3 0.008 265);
+  color: var(--text);
+}
+.soundItem[aria-checked='true'] {
+  color: var(--accent);
+}

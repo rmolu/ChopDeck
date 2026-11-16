@@ -130,10 +130,12 @@ export function findSamples(): void {
   const peaks = getPeaks(track.audioId);
   if (!peaks) return ui.showToast('This song is still loading', 'dim');
   const chopSec = Math.min(track.bpm ? 240 / track.bpm : CAPTURE_FALLBACK_SEC, track.durationSec);
-  const pads = padsFromPositions(findSamplePositions(peaks.values, peaks.perSec, track.durationSec, chopSec), track);
+  const pads = padsFromPositions(findSamplePositions(peaks.values, peaks.perSec, track.durationSec, chopSec), track, p.pads);
   const hadPads = p.pads.some(Boolean);
+  const kept = p.pads.filter((x) => x?.starred).length;
+  if (kept === 8) return ui.showToast('All eight chops are starred, so there is nothing to replace', 'dim');
   projectStore.getState().update((x) => ({ ...x, pads }));
-  ui.showToast(hadPads ? 'Eight new chops found. Undo brings your old pads back.' : 'Eight chops found. Press A S D F J K L ; to hear them, or Find samples again for a new set.');
+  ui.showToast(kept ? `${8 - kept} new chops found. Your ${kept} starred ${kept === 1 ? 'chop was' : 'chops were'} kept.` : hadPads ? 'Eight new chops found. Undo brings your old pads back.' : 'Eight chops found. Press A S D F J K L ; to hear them, or Find samples again for a new set.');
 }
 
 /** Shift every chop cut from this song by semitones (−12 to 12) without changing its speed. */
@@ -143,4 +145,9 @@ export function setTrackPitch(trackId: string, pitch: number): void {
     const t = p.tracks.find((x) => x.id === trackId);
     return !t || t.pitch === value ? p : { ...p, tracks: p.tracks.map((x) => (x.id === trackId ? { ...x, pitch: value } : x)) };
   });
+}
+
+/** Star or unstar a chop. Starred chops are kept when "Find samples" is used. */
+export function toggleStar(i: number): void {
+  projectStore.getState().update((p) => (p.pads[i] ? { ...p, pads: p.pads.map((pad, k) => (k === i && pad ? { ...pad, starred: !pad.starred } : pad)) } : p));
 }

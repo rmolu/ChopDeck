@@ -24,6 +24,7 @@ export const DEFAULT_PAD_SETTINGS = {
   mode: 'oneshot',
   reverse: false,
   sync: true,
+  starred: false,
 } satisfies Partial<Pad>;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -99,7 +100,14 @@ export function findSamplePositions(peaks: ArrayLike<number>, perSec: number, du
   return out;
 }
 
-/** Fill all eight pads from those positions. Every pad is new (default settings), one bar long at the song's tempo. */
-export function padsFromPositions(positions: number[], track: { id: string; bpm: number | null; durationSec: number }): (Pad | null)[] {
-  return Array.from({ length: PAD_COUNT }, (_, index) => capturePad(null, { index, trackId: track.id, pos: positions[index] ?? 0, trackBpm: track.bpm, durationSec: track.durationSec }));
+/**
+ * Fill the pads from those positions. Starred pads are keepers and stay exactly as they are; every
+ * other pad becomes a new chop (default settings), one bar long at the song's tempo.
+ */
+export function padsFromPositions(positions: number[], track: { id: string; bpm: number | null; durationSec: number }, existing: (Pad | null)[] = []): (Pad | null)[] {
+  return Array.from({ length: PAD_COUNT }, (_, index) => {
+    const old = existing[index];
+    if (old?.starred) return old;
+    return capturePad(null, { index, trackId: track.id, pos: positions[index] ?? 0, trackBpm: track.bpm, durationSec: track.durationSec });
+  });
 }

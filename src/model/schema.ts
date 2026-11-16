@@ -36,6 +36,8 @@ export const padSchema = z.object({
   mode: z.enum(['oneshot', 'gate', 'loop']),
   reverse: z.boolean(),
   sync: z.boolean(),
+  /** A starred chop is a keeper: "Find samples" leaves it alone. */
+  starred: z.boolean().default(false),
 });
 
 export const noteSchema = z.object({
